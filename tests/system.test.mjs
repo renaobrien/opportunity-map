@@ -1559,6 +1559,21 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
       .content[0].text,
   );
   assert.equal(askedMcp.points.length, 1);
+  // The viewer has asked twice (HTTP and MCP); a limit of two refuses the third.
+  env.ASK_LIMIT_PER_HOUR = "2";
+  assert.match(
+    (
+      await (
+        await req("ask", { question: "One more question" }, env.VIEWER_TOKEN)
+      ).json()
+    ).error,
+    /asked 2 questions in the last hour/,
+  );
+  assert.equal(
+    (await req("ask", { question: "Admin still has room" })).status,
+    200,
+  );
+  delete env.ASK_LIMIT_PER_HOUR;
   // Catalog suggestions: accept a model match the phrases missed, add unmatched themes.
   assert.equal(
     (await req("review", { id: fresh.id, status: "accepted" })).status,

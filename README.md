@@ -61,7 +61,7 @@ Test and save sends a small model request. Choose the proposer and reviewer, the
 
 ## Ask the map
 
-The overview has an Ask the map box for any signed-in role. Ask about accepted evidence, such as "Which buyers want temporary access, and why?". The service picks up to 25 relevant accepted matches, by meaning when the semantic prefilter is on and by matching words otherwise, one per event. The proposer model answers only from those matches and from computed counts, and each point must cite matches. Citations that were not supplied are dropped, and an answer that claims support but cites nothing valid is withheld. The cited matches are listed with their quotes and source links. With keyword matching only, the most relevant matches are listed without a written answer. Each question is one model call. Agents can ask through the `ask_map` MCP tool.
+The overview has an Ask the map box for any signed-in role. Ask about accepted evidence, such as "Which buyers want temporary access, and why?". The service picks up to 25 relevant accepted matches, by meaning when the semantic prefilter is on and by matching words otherwise, one per event. The proposer model answers only from those matches and from computed counts, and each point must cite matches. Citations that were not supplied are dropped, and an answer that claims support but cites nothing valid is withheld. The cited matches are listed with their quotes and source links. With keyword matching only, the most relevant matches are listed without a written answer. Each question is one model call. Each role can ask 30 questions per hour; set `ASK_LIMIT_PER_HOUR` to change it. Agents can ask through the `ask_map` MCP tool.
 
 ## Suggestions
 
