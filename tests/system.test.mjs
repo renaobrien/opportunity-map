@@ -170,6 +170,19 @@ test("provider adapters and reviewer reject unsupported evidence", async () => {
   assert.equal(sent[0].text.format.type, "json_schema");
   assert.equal(sent[1].output_config.format.type, "json_schema");
   assert.deepEqual(JSON.parse(sent[0].input[0].content).examples, examples);
+  // The catalog leads the OpenAI input so repeated calls share a cacheable prefix.
+  assert.match(sent[0].input[0].content, /^\{"catalog":/);
+  assert.deepEqual(sent[1].system[0].cache_control, { type: "ephemeral" });
+  sent.length = 0;
+  await generate("anthropic", e, "Sys", { source: 1 }, adapter([], []), null, {
+    catalog: [2],
+  });
+  const [stable, varying] = sent[0].messages[0].content;
+  assert.equal(stable.text, '{"catalog":[2]}');
+  assert.deepEqual(stable.cache_control, { type: "ephemeral" });
+  assert.equal(varying.text, '{"source":1}');
+  assert.equal(varying.cache_control, undefined);
+  sent.length = 0;
   const partial = await run(
     [
       ["cap-1", "This quote is missing"],
@@ -1110,6 +1123,13 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
       },
       body: data ? JSON.stringify(data) : undefined,
     });
+  // Every script the page loads must be on the server's list of browser assets.
+  const page = await (await fetch(url + "/")).text();
+  for (const [, src] of page.matchAll(/<script src="([^"]+)">/g)) {
+    const r = await fetch(url + "/" + src);
+    assert.equal(r.status, 200, src);
+    assert.match(r.headers.get("content-type"), /javascript/);
+  }
   assert.equal((await req("workspace", null, "bad")).status, 401);
   assert.equal(
     (await req("login", {})).headers.get("set-cookie").includes("HttpOnly"),
@@ -1394,7 +1414,50 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
     (await call("search_opportunities", {})).content[0].text,
   );
   assert.equal(searched[0].tickets[0].key, "ENG-9");
+  // A second Linear setup gets its own key, and targets name their team.
+  const second = await (
+    await req("connect", {
+      id: "linear",
+      add: true,
+      values: { LINEAR_TEAM: "OPS", LINEAR_API_KEY: "lin_api_" + random() },
+    })
+  ).json();
+  assert.equal(second.key, "linear:2");
+  const both = await (await req("workspace")).json();
+  assert.deepEqual(
+    both.ticketTargets.map((t) => [t.id, t.name]),
+    [
+      ["github", "GitHub"],
+      ["linear", "Linear · ENG"],
+      ["linear:2", "Linear · OPS"],
+    ],
+  );
+  assert.deepEqual(
+    both.available.find((c) => c.id === "linear").setups.map((x) => x.label),
+    ["ENG", "OPS"],
+  );
+  assert.equal(
+    (
+      await (
+        await req("ticket", { id, system: "linear:2" }, env.EDITOR_TOKEN)
+      ).json()
+    ).ticket.key,
+    "ENG-9",
+  );
+  assert.equal(
+    (await req("ticket", { id, system: "linear:9" }, env.EDITOR_TOKEN)).status,
+    400,
+  );
+  assert.equal(
+    (await req("connect", { id: "openai", add: true, values: {} })).status,
+    400,
+  );
+  await req("connect", { id: "linear:2", remove: true });
   await req("connect", { id: "linear", remove: true });
+  assert.deepEqual(
+    (await (await req("workspace")).json()).ticketTargets.map((t) => t.id),
+    ["github"],
+  );
   global.fetch = beforeLinear;
   await req("options", { provider: "rules", hour: 10, enabled: true });
   await store.tick(new Date("2026-01-02T12:00:00Z"));
@@ -1559,6 +1622,21 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
       .content[0].text,
   );
   assert.equal(askedMcp.points.length, 1);
+  // The viewer has asked twice (HTTP and MCP); a limit of two refuses the third.
+  env.ASK_LIMIT_PER_HOUR = "2";
+  assert.match(
+    (
+      await (
+        await req("ask", { question: "One more question" }, env.VIEWER_TOKEN)
+      ).json()
+    ).error,
+    /asked 2 questions in the last hour/,
+  );
+  assert.equal(
+    (await req("ask", { question: "Admin still has room" })).status,
+    200,
+  );
+  delete env.ASK_LIMIT_PER_HOUR;
   // Catalog suggestions: accept a model match the phrases missed, add unmatched themes.
   assert.equal(
     (await req("review", { id: fresh.id, status: "accepted" })).status,

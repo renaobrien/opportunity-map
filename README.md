@@ -22,7 +22,7 @@ The priority map counts accepted mentions across available dates. Switch the ran
 
 ## Connector access
 
-One configuration per connector is stored per deployment. Use Save a signal in Opportunities to add more public pages, feeds or search terms. The scanner reads up to ten saved signals per run. It never posts to connected accounts; ticket systems are written to only when someone creates an issue from a match.
+Each connector can have up to five setups, such as several GitHub repositories, Slack channels or Jira projects: open a connected connector and choose Add another. Models have one setup each. Use Save a signal in Opportunities to add more public pages, feeds or search terms. The scanner reads up to 25 saved signals per run; set `SIGNAL_LIMIT` (1 to 100) to change it. It never posts to connected accounts; ticket systems are written to only when someone creates an issue from a match.
 
 | Connector    | What to grant or supply                                                                                                                                                     | What is read per scan                                                    |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -59,9 +59,11 @@ Each story can produce up to three proposals, each tied to a catalog capability 
 
 Test and save sends a small model request. Choose the proposer and reviewer, then save the settings. You can use different providers or call the same model twice. **Both providers, and the embedding provider if the prefilter is on, receive source excerpts and product information.** Connect only content you are authorized to process with them. Model calls can incur charges. Each scan attempts up to five new stories by default, with up to two calls per story. Set `MAX_MODEL_STORIES` on the host to adjust the cap.
 
+**Prompt caching.** The catalog and system prompts are sent ahead of each story so providers can reuse them from their prompt cache. Anthropic requests mark them with cache breakpoints; OpenAI and Ollama reuse the shared prefix automatically. Savings are largest with a big catalog and the prefilter off. Prompts under about 1,024 tokens are not cached.
+
 ## Ask the map
 
-The overview has an Ask the map box for any signed-in role. Ask about accepted evidence, such as "Which buyers want temporary access, and why?". The service picks up to 25 relevant accepted matches, by meaning when the semantic prefilter is on and by matching words otherwise, one per event. The proposer model answers only from those matches and from computed counts, and each point must cite matches. Citations that were not supplied are dropped, and an answer that claims support but cites nothing valid is withheld. The cited matches are listed with their quotes and source links. With keyword matching only, the most relevant matches are listed without a written answer. Each question is one model call. Agents can ask through the `ask_map` MCP tool.
+The overview has an Ask the map box for any signed-in role. Ask about accepted evidence, such as "Which buyers want temporary access, and why?". The service picks up to 25 relevant accepted matches, by meaning when the semantic prefilter is on and by matching words otherwise, one per event. The proposer model answers only from those matches and from computed counts, and each point must cite matches. Citations that were not supplied are dropped, and an answer that claims support but cites nothing valid is withheld. The cited matches are listed with their quotes and source links. With keyword matching only, the most relevant matches are listed without a written answer. Each question is one model call. Each role can ask 30 questions per hour; set `ASK_LIMIT_PER_HOUR` to change it. Agents can ask through the `ask_map` MCP tool.
 
 ## Suggestions
 
@@ -74,7 +76,7 @@ Workspace → Suggestions turns your reviews into catalog and source edits for a
 - **Searches to add.** With a proposer model and Brave Search connected, capabilities with at least two accepted matches are sent to the model with their evidence, which suggests up to three search queries. Each query must be two to six words, new, and share a word with the capability or its evidence.
 - **Signals to remove.** A saved signal that collected at least 15 stories in the last 30 days with no accepted match, or a keyword signal that cannot run because no search provider is connected. Needs no model.
 
-Approving a feed or search saves it as a signal, which scans read alongside connected sources. Scans read up to ten saved signals, so remove one first if the list is full. Choose Find suggestions at any time. They also run once a week after a scheduled scan. Approving edits the catalog; rejected suggestions are never shown again. Agents can read pending suggestions through the `list_catalog_suggestions` MCP tool.
+Approving a feed or search saves it as a signal, which scans read alongside connected sources. Scans read up to 25 saved signals by default, so remove one first if the list is full. Choose Find suggestions at any time. They also run once a week after a scheduled scan. Approving edits the catalog; rejected suggestions are never shown again. Agents can read pending suggestions through the `list_catalog_suggestions` MCP tool.
 
 ## Weekly digest
 
@@ -121,6 +123,8 @@ PostgreSQL stores the catalog, collected text, proposed matches, votes, signals 
 | [lib](lib/)         | News connectors, model providers, matching and scheduled scans     |
 | [scripts](scripts/) | The demo and snapshot builder and the agent command-line client    |
 | [tests](tests/)     | Database, access control, connector and model tests                |
+
+The browser code lives at the root: `map-labels.js` (display labels), `map-parts.js` (stateless rendering helpers), `map.js` (views and filters) and `workspace.js` (sign-in, settings and review). `index.html` loads them in that order.
 
 ## Development and updates
 
