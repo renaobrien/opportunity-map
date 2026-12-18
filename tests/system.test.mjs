@@ -170,6 +170,19 @@ test("provider adapters and reviewer reject unsupported evidence", async () => {
   assert.equal(sent[0].text.format.type, "json_schema");
   assert.equal(sent[1].output_config.format.type, "json_schema");
   assert.deepEqual(JSON.parse(sent[0].input[0].content).examples, examples);
+  // The catalog leads the OpenAI input so repeated calls share a cacheable prefix.
+  assert.match(sent[0].input[0].content, /^\{"catalog":/);
+  assert.deepEqual(sent[1].system[0].cache_control, { type: "ephemeral" });
+  sent.length = 0;
+  await generate("anthropic", e, "Sys", { source: 1 }, adapter([], []), null, {
+    catalog: [2],
+  });
+  const [stable, varying] = sent[0].messages[0].content;
+  assert.equal(stable.text, '{"catalog":[2]}');
+  assert.deepEqual(stable.cache_control, { type: "ephemeral" });
+  assert.equal(varying.text, '{"source":1}');
+  assert.equal(varying.cache_control, undefined);
+  sent.length = 0;
   const partial = await run(
     [
       ["cap-1", "This quote is missing"],

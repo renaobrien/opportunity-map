@@ -19,6 +19,7 @@ Sign in with `ADMIN_TOKEN` unless a step says otherwise. Check Workspace → New
 |---|---|
 | Models and schedule → OpenAI (or Anthropic): Test and save | "Model responded." |
 | Set proposer and reviewer to that model, save, run a scan | Matches show "Strength N/5" |
+| Anthropic only: run a second scan within five minutes, then check the usage page in the Claude Console | Cache reads appear once the catalog passes about 1,024 tokens |
 | Optional: connect OpenAI or Voyage embeddings, set the semantic prefilter, run a scan | Activity shows "Prefilter kept X of Y" |
 | Overview → Ask the map: "What are customers asking for?" | An answer with numbered citations and a sources list |
 | Workspace → Weekly digest → Generate | A headline and cited highlights |
