@@ -1,3 +1,4 @@
+/* Branding, onboarding and workspace dialogs. These rules load after the dashboard styles. */
 :root {
   --brand: #c63d21;
   --night: #ff957e;
