@@ -2902,7 +2902,8 @@ window.startMap = function (DATA, workspace) {
       '<div class="ticket"><span>Issues</span>' +
       made
         .map(function (t) {
-          var name = TICKET_NAMES[t.system] || t.system;
+          var base = String(t.system).split(":")[0],
+            name = TICKET_NAMES[base] || base;
           return t.url
             ? '<a href="' +
                 esc(t.url) +

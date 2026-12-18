@@ -629,8 +629,27 @@
       });
     });
   }
+  // One row per setup, so a second GitHub repo or Jira project has its own entry.
   const menuOf = (items) =>
-    `<div class="menu">${items.map((c) => button("service" + c.id, esc(c.name) + "<span>" + (c.connected ? "Connected" : "Set up →") + "</span>")).join("")}</div>`;
+    `<div class="menu">${items
+      .flatMap((c) =>
+        c.connected
+          ? c.setups.map((s) =>
+              button(
+                "setup-" + s.key,
+                esc(c.name) +
+                  (c.setups.length > 1 && s.label ? " · " + esc(s.label) : "") +
+                  "<span>Connected</span>",
+              ),
+            )
+          : [button("service" + c.id, esc(c.name) + "<span>Set up →</span>")],
+      )
+      .join("")}</div>`;
+  const bindMenu = (items) =>
+    items.forEach((c) => {
+      bind("service" + c.id, () => connect(c, null));
+      c.setups.forEach((s) => bind("setup-" + s.key, () => connect(c, s.key)));
+    });
   function connectors(model) {
     const list = cloud.available.filter((c) => c.model === model),
       o = cloud.options;
@@ -666,7 +685,7 @@
           : ""
       }`,
     );
-    list.forEach((c) => bind("service" + c.id, () => connect(c)));
+    bindMenu(list);
     if (model) {
       const f = $("scanForm"),
         p = f.elements.provider,
@@ -694,9 +713,19 @@
       };
     }
   }
-  function connect(c) {
+  function connect(c, key) {
+    const setup = c.setups.find((s) => s.key === key);
+    const values = setup?.values || {};
+    const more = !c.model && c.setups.length < 5;
     panel(
-      c.name,
+      esc(c.name) +
+        (setup?.label
+          ? " · " + esc(setup.label)
+          : setup
+            ? ""
+            : c.connected
+              ? " · new setup"
+              : ""),
       `<p>${esc(c.help)}</p><form id="connectForm" class="stack-form" autocomplete="off">
       ${c.fields
         .filter((f) => f !== "OLLAMA_URL")
@@ -704,12 +733,12 @@
           const key = f.replace("?", ""),
             secret = /TOKEN|KEY|SECRET|WEBHOOK/.test(key);
           if (key === "SCAN")
-            return `<label class="schedule"><input type="checkbox" name="SCAN" ${c.values.SCAN === "off" ? "" : "checked"}> Scan new issues as news</label>`;
-          return `<label>${esc(key.replaceAll("_", " "))}${f.endsWith("?") ? " (optional)" : ""}<input name="${key}" type="${secret ? "password" : "text"}" value="${esc(c.values[key])}" placeholder="${secret && c.connected ? "Leave blank to retain secret" : ""}" autocomplete="off"></label>`;
+            return `<label class="schedule"><input type="checkbox" name="SCAN" ${values.SCAN === "off" ? "" : "checked"}> Scan new issues as news</label>`;
+          return `<label>${esc(key.replaceAll("_", " "))}${f.endsWith("?") ? " (optional)" : ""}<input name="${key}" type="${secret ? "password" : "text"}" value="${esc(values[key])}" placeholder="${secret && setup ? "Leave blank to retain secret" : ""}" autocomplete="off"></label>`;
         })
         .join("")}
       <p>${c.model ? "Testing sends a short model request. Provider fees may apply." : c.id === "webhook" ? "Testing posts a test payload to the URL." : "Testing reads the selected source without adding items to your map."} Secrets are encrypted on the server.</p>
-      <button class="btn primary">Test and save</button></form>${c.connected ? button("remove", "Disconnect") : ""}`,
+      <button class="btn primary">Test and save</button></form>${setup ? button("remove", "Disconnect") : ""}${setup && more ? button("addSetup", "Add another " + esc(c.name) + " setup") : ""}`,
     );
     bind("back", () => connectors(c.model));
     $("connectForm").onsubmit = (e) => {
@@ -718,17 +747,24 @@
       if (e.target.elements.SCAN)
         values.SCAN = e.target.elements.SCAN.checked ? "on" : "off";
       act(
-        () => api("connect", { id: c.id, values }),
+        () =>
+          api(
+            "connect",
+            setup
+              ? { id: setup.key, values }
+              : { id: c.id, add: c.connected, values },
+          ),
         (r) => {
           connectors(c.model);
           $("message").textContent = r.message + " Saved.";
         },
       );
     };
+    bind("addSetup", () => connect(c, null));
     bind("remove", () => {
       if (confirm("Disconnect this service and remove its stored credentials?"))
         act(
-          () => api("connect", { id: c.id, remove: true }),
+          () => api("connect", { id: setup.key, remove: true }),
           () => connectors(c.model),
         );
     });

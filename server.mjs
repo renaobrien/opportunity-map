@@ -20,6 +20,10 @@ import {
   Problem,
   assert,
   postPublic,
+  serviceOf,
+  validKey,
+  setupLabel,
+  MAX_SETUPS,
 } from "./lib/connectors.mjs";
 import { ticketSystems, ticketSources } from "./lib/tickets.mjs";
 import { generate } from "./lib/agents.mjs";
@@ -230,6 +234,20 @@ export async function createApp(db, env, deps = {}) {
             ticket: ticketSystems.includes(id),
             scans: !ai.includes(id) && id !== "webhook",
             connected: !!conns[id],
+            // Every setup of this service, base key first.
+            setups: Object.keys(conns)
+              .filter((k) => serviceOf(k) === id)
+              .sort()
+              .map((key) => ({
+                key,
+                label: setupLabel(key, conns[key]),
+                values:
+                  role === "admin"
+                    ? Object.fromEntries(
+                        Object.entries(conns[key]).filter(([k]) => !secret(k)),
+                      )
+                    : {},
+              })),
             values:
               role === "admin"
                 ? Object.fromEntries(
@@ -275,10 +293,18 @@ export async function createApp(db, env, deps = {}) {
           ticketTargets:
             role === "viewer"
               ? []
-              : (await store.ticketTargets()).map((id) => ({
-                  id,
-                  name: services[id][0],
-                })),
+              : (await store.ticketTargets()).map((key, _, all) => {
+                  const service = serviceOf(key);
+                  const several =
+                    all.filter((k) => serviceOf(k) === service).length > 1;
+                  const label = setupLabel(key, conns[key]);
+                  return {
+                    id: key,
+                    name:
+                      services[service][0] +
+                      (several && label ? " · " + label : ""),
+                  };
+                }),
           history,
           stories,
         });
@@ -383,43 +409,51 @@ export async function createApp(db, env, deps = {}) {
         return send({ ok: true });
       }
       if (path === "/api/connect") {
-        assert(Object.hasOwn(services, id), "Unknown connector.");
+        assert(validKey(id), "Unknown connector.");
         const conns = await store.connections();
+        // { id: "github", add: true } creates the next setup, such as "github:2".
+        let key = id;
+        if (b.add && conns[id]) {
+          assert(!ai.includes(id), "Models have one setup each.");
+          key = [2, 3, 4, 5].map((n) => id + ":" + n).find((k) => !conns[k]);
+          assert(key, "Each connector has at most " + MAX_SETUPS + " setups.");
+        }
+        const service = serviceOf(key);
         if (b.remove) {
           const opts = await store.options();
           if ([opts.provider, opts.reviewer, opts.embedder].includes(id))
             throw new Problem(
               "Switch to keyword matching or turn off the prefilter before disconnecting this service.",
             );
-          delete conns[id];
+          delete conns[key];
           await store.put("connections", conns);
           return send({ message: "Disconnected." });
         }
-        const next = { ...(conns[id] || {}) };
-        for (const field of services[id][1]) {
+        const next = { ...(conns[key] || {}) };
+        for (const field of services[service][1]) {
           const k = field.replace("?", "");
           if (k !== "OLLAMA_URL" && b.values?.[k]?.trim())
             next[k] = clean(b.values[k], 8000);
         }
         const settings = { ...env, ...next };
         assert(
-          !missing(id, settings).length,
-          "Missing " + missing(id, settings).join(", "),
+          !missing(service, settings).length,
+          "Missing " + missing(service, settings).join(", "),
         );
         let message;
-        if (id === "voyage") {
-          await embed(id, settings, ["Connection test"]);
+        if (service === "voyage") {
+          await embed(service, settings, ["Connection test"]);
           message = "Embedding model responded.";
-        } else if (models.includes(id)) {
+        } else if (models.includes(service)) {
           const result = await generate(
-            id,
+            service,
             settings,
             'Return exactly {"ok":true} as JSON.',
             "Connection test",
           );
           assert(result?.ok === true, "Unexpected model reply.");
           message = "Model responded.";
-        } else if (id === "webhook") {
+        } else if (service === "webhook") {
           await postPublic(settings.TICKET_WEBHOOK, {
             type: "test",
             title: "Opportunity Map connection test",
@@ -427,18 +461,18 @@ export async function createApp(db, env, deps = {}) {
           });
           message = "Test payload delivered.";
         } else {
-          const results = await collect(id, settings);
+          const results = await collect(service, settings);
           message =
             "Read " +
             results.length +
             " items." +
-            (ticketSources.includes(id) && settings.SCAN === "off"
+            (ticketSources.includes(service) && settings.SCAN === "off"
               ? " Scanning is off; this system only receives issues."
               : "");
         }
-        conns[id] = next;
+        conns[key] = next;
         await store.put("connections", conns);
-        return send({ message });
+        return send({ message, key });
       }
       if (path === "/api/run") return send(await store.run());
       if (path === "/api/eval") {
@@ -504,7 +538,7 @@ export async function createApp(db, env, deps = {}) {
           ticket: t,
           message: t.existing
             ? "Already created: " + t.key
-            : services[b.system][0] +
+            : services[serviceOf(b.system)][0] +
               (t.url ? " issue " + t.key + " created." : " webhook delivered."),
         });
       }

@@ -22,7 +22,7 @@ The priority map counts accepted mentions across available dates. Switch the ran
 
 ## Connector access
 
-One configuration per connector is stored per deployment. Use Save a signal in Opportunities to add more public pages, feeds or search terms. The scanner reads up to ten saved signals per run. It never posts to connected accounts; ticket systems are written to only when someone creates an issue from a match.
+Each connector can have up to five setups, such as several GitHub repositories, Slack channels or Jira projects: open a connected connector and choose Add another. Models have one setup each. Use Save a signal in Opportunities to add more public pages, feeds or search terms. The scanner reads up to 25 saved signals per run; set `SIGNAL_LIMIT` (1 to 100) to change it. It never posts to connected accounts; ticket systems are written to only when someone creates an issue from a match.
 
 | Connector    | What to grant or supply                                                                                                                                                     | What is read per scan                                                    |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -74,7 +74,7 @@ Workspace → Suggestions turns your reviews into catalog and source edits for a
 - **Searches to add.** With a proposer model and Brave Search connected, capabilities with at least two accepted matches are sent to the model with their evidence, which suggests up to three search queries. Each query must be two to six words, new, and share a word with the capability or its evidence.
 - **Signals to remove.** A saved signal that collected at least 15 stories in the last 30 days with no accepted match, or a keyword signal that cannot run because no search provider is connected. Needs no model.
 
-Approving a feed or search saves it as a signal, which scans read alongside connected sources. Scans read up to ten saved signals, so remove one first if the list is full. Choose Find suggestions at any time. They also run once a week after a scheduled scan. Approving edits the catalog; rejected suggestions are never shown again. Agents can read pending suggestions through the `list_catalog_suggestions` MCP tool.
+Approving a feed or search saves it as a signal, which scans read alongside connected sources. Scans read up to 25 saved signals by default, so remove one first if the list is full. Choose Find suggestions at any time. They also run once a week after a scheduled scan. Approving edits the catalog; rejected suggestions are never shown again. Agents can read pending suggestions through the `list_catalog_suggestions` MCP tool.
 
 ## Weekly digest
 
