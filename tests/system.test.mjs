@@ -1,3 +1,4 @@
+// Run with npm test. PGlite isolates the database and provider fixtures keep live keys out of the suite.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
