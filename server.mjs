@@ -35,6 +35,8 @@ const files = {
   "map.css": "text/css",
   "workspace.css": "text/css",
   "workspace.js": "text/javascript",
+  "map-labels.js": "text/javascript",
+  "map-parts.js": "text/javascript",
   "map.js": "text/javascript",
   "config.js": "text/javascript",
 };

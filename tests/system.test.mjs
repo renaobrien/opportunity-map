@@ -1123,6 +1123,13 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
       },
       body: data ? JSON.stringify(data) : undefined,
     });
+  // Every script the page loads must be on the server's list of browser assets.
+  const page = await (await fetch(url + "/")).text();
+  for (const [, src] of page.matchAll(/<script src="([^"]+)">/g)) {
+    const r = await fetch(url + "/" + src);
+    assert.equal(r.status, 200, src);
+    assert.match(r.headers.get("content-type"), /javascript/);
+  }
   assert.equal((await req("workspace", null, "bad")).status, 401);
   assert.equal(
     (await req("login", {})).headers.get("set-cookie").includes("HttpOnly"),

@@ -124,6 +124,8 @@ PostgreSQL stores the catalog, collected text, proposed matches, votes, signals 
 | [scripts](scripts/) | The demo and snapshot builder and the agent command-line client    |
 | [tests](tests/)     | Database, access control, connector and model tests                |
 
+The browser code lives at the root: `map-labels.js` (display labels), `map-parts.js` (stateless rendering helpers), `map.js` (views and filters) and `workspace.js` (sign-in, settings and review). `index.html` loads them in that order.
+
 ## Development and updates
 
 Node 24.10 or later. Run `npm ci`, `npm test` and `npm run build`. Tests run with an isolated PostgreSQL engine and simulated provider responses. The build produces the standalone demo at `dist/opportunity-map.html`. Copy that file to `docs/index.html` when updating the Pages demo. The hosted service reads the editable HTML, JS and CSS directly.

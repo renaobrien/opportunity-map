@@ -1,6 +1,6 @@
 # Opportunity Map roadmap spec
 
-Status: Phase 1 shipped. Phase 2 shipped except cost controls: semantic prefilter, story clustering, weekly digest, catalog suggestions, source discovery and prompt evals. Phase 3 in progress: review queue speed, velocity view, ticket systems and Ask the map shipped.
+Status: Phases 1 to 3 shipped. Phase 2 cost controls cover prompt caching; batch APIs were skipped. Phase 3 named reviewers are deferred, and the `map.js` split moved the stateless code only.
 
 ## Goals
 
@@ -106,4 +106,4 @@ Status: Phase 1 shipped. Phase 2 shipped except cost controls: semantic prefilte
 - **Ask the map (shipped).** `POST /api/ask` for every role and the `ask_map` MCP tool. Retrieval over accepted matches, one per event and capability: embedding similarity (the prefilter's embedder and vector cache) plus the top five word hits, or IDF-weighted word overlap with a recency fallback; up to 25 matches. Facts give 30-day and all-time counts per capability. The proposer answers under a JSON schema with `enough_evidence`, `answer` and up to six `points` citing match IDs; unknown IDs are dropped, links and markdown stripped, and a supported answer without valid citations is withheld. Without a model, the top matches are returned. Questions are not stored; the activity log records that someone asked.
 - **Named reviewers (deferred).** Named editor tokens so votes and review notes have an author. Not needed while one or two people review.
 - **Multiple configurations per connector (shipped)** and a higher saved-signal limit. Up to five setups per non-model service, stored as `github`, `github:2` … `github:5` so existing data is unchanged. Scans read every setup; ticket targets and `create_ticket` accept a setup key and are labeled by repo, team or project when a service has several. `/api/connect` takes `add: true` to create the next setup. Saved signals per scan default to 25 (`SIGNAL_LIMIT`, 1 to 100).
-- **Split `map.js`** (3,900 lines) into modules.
+- **Split `map.js`** (shipped, partly). Label tables moved to `map-labels.js` and stateless rendering helpers (text cleanup, bar charts, sparklines, tiles, receipts, the Ask answer) to `map-parts.js`, taking `map.js` from 4,250 to about 3,530 lines. The views and filters stay in `map.js` because they share mutable state (filters, team votes, caches); moving them means passing that state explicitly, which is worth doing only with browser tests in place. A before-and-after comparison of every demo page and drawer showed identical output.
