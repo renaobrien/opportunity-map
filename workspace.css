@@ -713,3 +713,10 @@ body .bar .primary {
 dialog .guide p {
   overflow-wrap: anywhere;
 }
+.candidate .also {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.candidate .also p {
+  margin: 4px 0;
+}

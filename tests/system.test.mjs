@@ -8,6 +8,7 @@ import { feedRows, publicText, collect, safeURL } from "../lib/connectors.mjs";
 import { match, seal, unseal } from "../lib/monitor.mjs";
 import { propose, generate } from "../lib/agents.mjs";
 import { embed, rank, cosine } from "../lib/embed.mjs";
+import { assign, canonicalURL } from "../lib/cluster.mjs";
 const cap = {
   id: "cap-1",
   product: "Access",
@@ -220,6 +221,65 @@ test("embedding adapters and semantic ranking", async () => {
     ],
   );
 });
+test("clustering groups reports of the same event", async () => {
+  assert.equal(
+    canonicalURL("https://www.Example.org/a/?utm_source=x&id=2#top"),
+    "example.org/a?id=2",
+  );
+  const members = [
+    {
+      id: "s1",
+      cluster: "s1",
+      title: "Acme launches passkey login for enterprise accounts",
+      url: "https://acme.example/blog/passkeys",
+      text: "",
+    },
+  ];
+  const result = await assign(
+    [
+      {
+        id: "s2",
+        title: "Acme launches passkey login for all enterprise accounts today",
+        url: "https://news.example/acme-passkeys",
+        text: "",
+      },
+      {
+        id: "s3",
+        title: "Weather delays shipping",
+        url: "https://acme.example/blog/passkeys?utm_medium=rss",
+        text: "",
+      },
+      {
+        id: "s4",
+        title: "Unrelated pricing change for storage plans",
+        url: "https://other.example/pricing",
+        text: "",
+      },
+      {
+        id: "s5",
+        title: "Storage plans see unrelated pricing change",
+        url: "",
+        text: "",
+      },
+    ],
+    members,
+  );
+  assert.deepEqual(
+    result.map((r) => [r.id, r.cluster, r.reason]),
+    [
+      ["s2", "s1", "title"],
+      ["s3", "s1", "url"],
+      ["s4", "s4", ""],
+      ["s5", "s4", "title"],
+    ],
+  );
+  const byMeaning = await assign(
+    [{ id: "b", title: "Different words", url: "", text: "x" }],
+    [{ id: "a", cluster: "a", title: "Other phrasing", url: "", text: "y" }],
+    { vectors: async (texts) => texts.map(() => [1, 0]) },
+  );
+  assert.equal(byMeaning[0].cluster, "a");
+});
 test("connector payloads normalize to text and source links", async () => {
   const token = random();
   assert.equal(
@@ -320,8 +380,17 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
     { title: story.title, body: story.text, html_url: story.url },
   ];
   const calls = { embed: 0, model: 0 };
-  // Related stories embed near the capability; unrelated ones are orthogonal.
-  const vector = (t) => (/earnings/i.test(t) ? [0, 1] : [1, 0.05]);
+  // Related stories point near the capability but differ from each other; earnings is orthogonal.
+  const vector = (t) =>
+    /earnings/i.test(t)
+      ? [0, 0, 1]
+      : /Related terms/.test(t)
+        ? [1, 0, 0]
+        : /contractor/i.test(t)
+          ? [0.6, 0.8, 0]
+          : /Guest passes/.test(t)
+            ? [0.6, -0.8, 0]
+            : [0.8, 0, 0.6];
   global.fetch = async (u, init = {}) => {
     const url = String(u),
       body = init.body ? JSON.parse(init.body) : {};
@@ -516,13 +585,32 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
     (m) => m.url === "https://example.org/contractors",
   );
   assert.equal(fresh.score, 3);
-  assert(fresh.similarity > 0.9);
+  assert.equal(fresh.similarity, 0.6);
   const embedded = calls.embed;
-  issues.push({
-    title: "Guest passes never expire",
-    body: "Visitors keep building access for months.",
-    html_url: "https://example.org/visitors",
-  });
-  await req("run", {});
-  assert.equal(calls.embed, embedded + 1);
+  issues.push(
+    {
+      title: "Guest passes never expire",
+      body: "Visitors keep building access for months.",
+      html_url: "https://example.org/visitors",
+    },
+    {
+      title: "Offboarding gap leaves contractor logins active",
+      body: "A second outlet reports the same contractor access problem.",
+      html_url: "https://example.org/contractors/?utm_source=newsletter",
+    },
+  );
+  calls.model = 0;
+  const again = await (await req("run", {})).json();
+  assert.equal(again.merged, 1, JSON.stringify(again));
+  assert.equal(calls.embed, embedded + 2);
+  const merged = (await (await req("workspace")).json()).matches.find(
+    (m) => m.url === "https://example.org/contractors",
+  );
+  assert.equal(merged.also.length, 1);
+  assert.equal(
+    (await store.all("matches")).filter((r) =>
+      r.payload.includes("contractors/?utm"),
+    ).length,
+    1,
+  );
 });

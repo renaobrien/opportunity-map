@@ -7,6 +7,7 @@ The following stages run in order. Keyword mode skips the two model calls.
 | Stage | Implementation | Contract |
 |---|---|---|
 | Collect | [Connectors](../lib/connectors.mjs) | Read configured sources. Normalize title, URL and up to 12,000 characters of text. |
+| Cluster | [Clustering](../lib/cluster.mjs) | Group new stories with reports of the same event from the last seven days by canonical URL, title overlap or embedding similarity. Later reports join the event's existing matches. |
 | Prefilter | [Embeddings](../lib/embed.mjs) | Optional, model mode only. Rank new stories by cosine similarity to the catalog, keep keyword hits and stories above `PREFILTER_MIN_SIMILARITY`, and give each story its closest capabilities. |
 | Match | [Monitor](../lib/monitor.mjs) | Compare case-insensitive phrases against the title and text. Propose up to five matching capabilities per story in keyword mode. |
 | Propose | [Prompt](propose.txt) and [provider adapters](../lib/agents.mjs) | In model mode propose up to three catalog capabilities by ID, each with a verbatim quote. Responses use each provider's JSON schema output. |

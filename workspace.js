@@ -225,8 +225,16 @@
   function compile(entries) {
     const days = new Map(),
       caps = new Map(),
-      priorities = new Map();
+      priorities = new Map(),
+      events = new Set();
     for (const row of entries) {
+      // Count each event once per capability, even if older scans stored duplicates.
+      const event = JSON.stringify([
+        row.clusterId || row.storyId || row.id,
+        row.capId || row.capability,
+      ]);
+      if (events.has(event)) continue;
+      events.add(event);
       const {
         id,
         product,
@@ -241,17 +249,21 @@
       } = row;
       if (!days.has(date)) days.set(date, { date, items: [], sources: [] });
       const day = days.get(date);
-      if (!day.sources.some((s) => s.name === source))
-        day.sources.push({
-          name: source,
-          kind: "business_news",
-          status: "ok",
-          publisher: "primary",
-          reason: demo
-            ? "Illustrative source"
-            : "Collected by the monitoring service",
-          address: url,
-        });
+      for (const [name, address] of [
+        [source, url],
+        ...(row.also || []).map((a) => [a.source, a.url]),
+      ])
+        if (!day.sources.some((s) => s.name === name))
+          day.sources.push({
+            name,
+            kind: "business_news",
+            status: "ok",
+            publisher: "primary",
+            reason: demo
+              ? "Illustrative source"
+              : "Collected by the monitoring service",
+            address,
+          });
       const ref = JSON.stringify([product, capability]);
       if (!caps.has(ref)) {
         const code = "C" + (caps.size + 1);
@@ -304,7 +316,10 @@
         title: row.title || problem || source,
         url,
         published: date,
-        sources: [{ source, url }],
+        sources: [
+          { source, url },
+          ...(row.also || []).map((a) => ({ source: a.source, url: a.url })),
+        ],
         severity: {},
         opportunities: [op],
       });
@@ -705,7 +720,7 @@
                 m,
                 i,
               ) => `<article class="candidate"><p>${esc(m.product)} / ${esc(m.capability)} ${strength(m)}</p><h3>${esc(m.application)}</h3><blockquote>${esc(m.quote)}</blockquote><p>${esc(m.reason)}</p>
-      ${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">Open source ↗</a>` : ""}${cloud.role !== "viewer" ? `<label class="note">Why? Optional. Later scans learn from it.<input id="note${i}" maxlength="300" placeholder="e.g. competitor news, not a customer need"></label><div class="buttons">${button("accept" + i, "Accept", true)}${button("dismiss" + i, "Dismiss")}</div>` : ""}</article>`,
+      ${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">Open source ↗</a>` : ""}${m.also?.length ? `<details class="also"><summary>Also reported by ${m.also.length} more ${m.also.length === 1 ? "source" : "sources"}</summary>${m.also.map((a) => `<p>${esc(a.source)} · ${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</p>`).join("")}</details>` : ""}${cloud.role !== "viewer" ? `<label class="note">Why? Optional. Later scans learn from it.<input id="note${i}" maxlength="300" placeholder="e.g. competitor news, not a customer need"></label><div class="buttons">${button("accept" + i, "Accept", true)}${button("dismiss" + i, "Dismiss")}</div>` : ""}</article>`,
             )
             .join("")
         : "<p>No pending matches. Run a scan or review the news inbox.</p>",
