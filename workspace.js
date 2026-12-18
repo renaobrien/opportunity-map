@@ -530,7 +530,7 @@
     modal(
       "Workspace",
       `<div class="guide"><p>Signed in as ${esc(cloud.role)} · ${cloud.options.enabled ? "Daily scan at " + String(cloud.options.hour).padStart(2, "0") + ":00 UTC" : "Schedule off"}</p>
-      ${a ? `<div class="menu">${button("identity", "01 &nbsp; Branding")}${button("catalog", "02 &nbsp; Product catalog · " + cloud.catalog.length)}${button("sourcesMenu", "03 &nbsp; News &amp; sources · " + connected)}${button("agents", "04 &nbsp; Models &amp; schedule")}${button("digestSetup", "05 &nbsp; Weekly digest")}${button("suggestPanel", "06 &nbsp; Catalog suggestions · " + (cloud.suggestions || []).length)}${button("evalPanel", "07 &nbsp; Evaluate prompts")}${button("scan", "Run a scan →", true)}</div>` : ""}
+      ${a ? `<div class="menu">${button("identity", "01 &nbsp; Branding")}${button("catalog", "02 &nbsp; Product catalog · " + cloud.catalog.length)}${button("sourcesMenu", "03 &nbsp; News &amp; sources · " + connected)}${button("agents", "04 &nbsp; Models &amp; schedule")}${button("digestSetup", "05 &nbsp; Weekly digest")}${button("suggestPanel", "06 &nbsp; Suggestions · " + (cloud.suggestions || []).length)}${button("evalPanel", "07 &nbsp; Evaluate prompts")}${button("scan", "Run a scan →", true)}</div>` : ""}
       ${button("review", "Review matches · " + pending().length)}${button("log", "News inbox &amp; activity")}${button("digestView", "Weekly digest")}
       <p id="message" role="status"></p><div class="buttons">${button("help", "Guide")}${button("logout", "Sign out")}${button("done", "View map")}</div></div>`,
     );
@@ -853,20 +853,47 @@
       ["new_capability", "New capabilities"],
       ["add_term", "Phrases to add"],
       ["remove_term", "Phrases to remove"],
+      ["add_feed", "Feeds to add"],
+      ["add_query", "Searches to add"],
+      ["remove_signal", "Signals to remove"],
     ];
+    const heading = (sg) =>
+      ({
+        new_capability: esc(sg.capability),
+        add_term: "Add “" + esc(sg.term) + "”",
+        remove_term: "Remove “" + esc(sg.term) + "”",
+        add_feed: "Follow " + esc(sg.term),
+        add_query: "Search “" + esc(sg.term) + "”",
+        remove_signal:
+          "Stop " +
+          (sg.kind === "feed" || sg.kind === "link"
+            ? "reading "
+            : "searching ") +
+          "“" +
+          esc(sg.term) +
+          "”",
+      })[sg.type];
+    const label = (sg) =>
+      sg.type === "new_capability"
+        ? esc(sg.product)
+        : sg.product
+          ? esc(sg.product) + " / " + esc(sg.capability)
+          : sg.type === "add_feed"
+            ? "New source"
+            : "Saved signal";
     const evidence = (sg) =>
       sg.evidence?.length
         ? `<details class="also"><summary>${sg.evidence.length} supporting ${sg.evidence.length === 1 ? "story" : "stories"}</summary>${sg.evidence.map((e) => `<p>${esc(e.source || "")}${e.review ? " · " + esc(e.review) : ""} · ${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title)}</a>` : esc(e.title)}</p>`).join("")}</details>`
         : "";
     const card = (sg, i) =>
-      `<article class="candidate"><p>${sg.type === "new_capability" ? esc(sg.product) : esc(sg.product) + " / " + esc(sg.capability)}</p>
-      <h3>${sg.type === "new_capability" ? esc(sg.capability) : (sg.type === "add_term" ? "Add " : "Remove ") + "“" + esc(sg.term) + "”"}</h3>
-      ${sg.type === "new_capability" ? `<p>Phrases: ${esc(sg.term)}</p>` : ""}<p>${esc(sg.reason)}</p>${evidence(sg)}
+      `<article class="candidate"><p>${label(sg)}</p>
+      <h3>${heading(sg)}</h3>
+      ${sg.type === "new_capability" ? `<p>Phrases: ${esc(sg.term)}</p>` : ""}${sg.type === "add_feed" ? `<p>Feed: ${esc(sg.url)}</p>` : ""}<p>${esc(sg.reason)}</p>${evidence(sg)}
       ${sg.type === "new_capability" ? `<label class="note">Availability<select id="avail${i}"><option value="gap">Needs a new feature</option><option value="roadmap">On the roadmap</option><option value="covered">Exists today</option></select></label>` : ""}
       <div class="buttons">${button("approve" + i, "Approve", true)}${button("reject" + i, "Reject")}</div></article>`;
     panel(
-      "Catalog suggestions",
-      `<p>Suggestions come from your reviews. Phrases that mostly lead to dismissed matches are flagged for removal. With a proposer model selected, accepted stories your phrases missed suggest new phrases, and recurring themes in unmatched stories suggest new capabilities. Nothing changes until you approve. Rejected suggestions are not shown again. They also run weekly after a scheduled scan.</p>
+      "Suggestions",
+      `<p>Suggestions come from your reviews. Phrases that mostly lead to dismissed matches are flagged for removal. With a proposer model selected, accepted stories your phrases missed suggest new phrases, and recurring themes in unmatched stories suggest new capabilities. Sites with several accepted events suggest feeds, and saved signals that bring nothing useful are flagged. With Brave Search connected, well-evidenced capabilities suggest new searches. Nothing changes until you approve. Rejected suggestions are not shown again. They also run weekly after a scheduled scan.</p>
       <div class="buttons">${button("suggestNow", "Find suggestions")}</div>
       ${
         list.length

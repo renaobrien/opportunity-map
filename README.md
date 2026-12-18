@@ -48,15 +48,18 @@ Each story can produce up to three proposals, each tied to a catalog capability 
 
 Test and save sends a small model request. Choose the proposer and reviewer, then save the settings. You can use different providers or call the same model twice. **Both providers, and the embedding provider if the prefilter is on, receive source excerpts and product information.** Connect only content you are authorized to process with them. Model calls can incur charges. Each scan attempts up to five new stories by default, with up to two calls per story. Set `MAX_MODEL_STORIES` on the host to adjust the cap.
 
-## Catalog suggestions
+## Suggestions
 
-Workspace → Catalog suggestions turns your reviews into catalog edits for an admin to approve:
+Workspace → Suggestions turns your reviews into catalog and source edits for an admin to approve:
 
 - **Phrases to remove.** A phrase behind at least three dismissed keyword matches and few accepted ones. Needs no model.
 - **Phrases to add.** With a proposer model selected, accepted stories the current phrases missed are sent to the model, which suggests up to five phrases per capability. Each phrase must appear word for word in that evidence and must not appear in more dismissed stories than accepted ones.
 - **New capabilities.** With a proposer model selected, recent stories that matched nothing (one per event, last 30 days, up to 40) are checked for recurring needs. Each suggestion must cite at least two separate events, and its phrases must appear in those stories.
+- **Feeds to add.** A site behind at least two accepted events that no saved feed covers. The service checks the site's homepage for an advertised RSS or Atom feed, then common feed paths, and suggests a feed only if it parses. Up to five sites are checked per run. Platforms such as GitHub, Slack and social networks are skipped. Needs no model.
+- **Searches to add.** With a proposer model and Brave Search connected, capabilities with at least two accepted matches are sent to the model with their evidence, which suggests up to three search queries. Each query must be two to six words, new, and share a word with the capability or its evidence.
+- **Signals to remove.** A saved signal that collected at least 15 stories in the last 30 days with no accepted match, or a keyword signal that cannot run because no search provider is connected. Needs no model.
 
-Choose Find suggestions at any time. They also run once a week after a scheduled scan. Approving edits the catalog; rejected suggestions are never shown again. Agents can read pending suggestions through the `list_catalog_suggestions` MCP tool.
+Approving a feed or search saves it as a signal, which scans read alongside connected sources. Scans read up to ten saved signals, so remove one first if the list is full. Choose Find suggestions at any time. They also run once a week after a scheduled scan. Approving edits the catalog; rejected suggestions are never shown again. Agents can read pending suggestions through the `list_catalog_suggestions` MCP tool.
 
 ## Weekly digest
 

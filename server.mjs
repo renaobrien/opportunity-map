@@ -39,14 +39,14 @@ const clean = (s, max = 180) => {
 const equal = (a, b) =>
   timingSafeEqual(Buffer.from(hash(a)), Buffer.from(hash(b)));
 // The HTTP API and scheduler share one database. Role checks run before private workspace actions.
-export async function createApp(db, env) {
+export async function createApp(db, env, deps = {}) {
   assert(
     env.APP_SECRET?.length >= 32 && env.ADMIN_TOKEN?.length >= 24,
     "Set APP_SECRET and ADMIN_TOKEN to different random secrets.",
   );
   assert(env.APP_SECRET !== env.ADMIN_TOKEN, "Use separate secrets.");
   await initialize(db);
-  const store = monitor(db, env);
+  const store = monitor(db, env, deps);
   const agentTools = mcp(store, db);
   const roles = {
     admin: env.ADMIN_TOKEN,

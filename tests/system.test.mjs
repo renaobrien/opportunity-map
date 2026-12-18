@@ -12,6 +12,13 @@ import { assign, canonicalURL } from "../lib/cluster.mjs";
 import { facts, narrate, render, payload } from "../lib/digest.mjs";
 import { removals, additions, newCapabilities } from "../lib/suggest.mjs";
 import { buildCases, sample, metrics, runEval } from "../lib/evals.mjs";
+import {
+  sourceHosts,
+  feedLinks,
+  discoverFeed,
+  staleSignals,
+  queries,
+} from "../lib/discover.mjs";
 const cap = {
   id: "cap-1",
   product: "Access",
@@ -486,6 +493,123 @@ test("catalog suggestions are checked against evidence", async () => {
   );
   assert.deepEqual(await ask(["s1", "s2"]), []);
 });
+test("source discovery suggests feeds, searches and removals", async () => {
+  const m = (id, url, extra = {}) => ({ id, url, storyId: id, ...extra });
+  const hosts = sourceHosts(
+    [
+      m("1", "https://www.vendor.example/a"),
+      m("2", "https://vendor.example/b"),
+      m("3", "https://github.com/x/y/issues/1"),
+      m("4", "https://github.com/x/y/issues/2"),
+      m("5", "https://known.example/a"),
+      m("6", "https://known.example/b"),
+      m("7", "https://once.example/a", {
+        also: [{ url: "https://vendor.example/c" }],
+      }),
+    ],
+    new Set(["known.example"]),
+  );
+  assert.deepEqual(
+    hosts.map((h) => [h.host, h.events]),
+    [["vendor.example", 3]],
+  );
+  assert.deepEqual(
+    feedLinks(
+      '<link rel="alternate" type="application/rss+xml" href="/blog/feed?a=1&amp;b=2"><link rel="stylesheet" href="x.css">',
+      "https://vendor.example/",
+    ),
+    ["https://vendor.example/blog/feed?a=1&b=2"],
+  );
+  const rss =
+    "<rss><channel><item><title>T</title><link>https://vendor.example/t</link><description>D</description></item></channel></rss>";
+  const pages = {
+    "https://vendor.example/":
+      '<link rel="alternate" type="application/atom+xml" href="https://evil.example/feed">',
+    "https://vendor.example/rss": rss,
+  };
+  const fetchText = async (u) => {
+    if (!(u in pages)) throw new Error("404");
+    return pages[u];
+  };
+  assert.deepEqual(await discoverFeed("vendor.example", fetchText), {
+    url: "https://vendor.example/rss",
+    items: 1,
+  });
+  assert.equal(await discoverFeed("none.example", fetchText), null);
+  const signals = [
+    { id: "f", kind: "feed", value: "https://noisy.example/feed" },
+    { id: "g", kind: "feed", value: "https://good.example/feed" },
+    { id: "k", kind: "keyword", value: "guest access" },
+  ];
+  const stories = [
+    ...Array.from({ length: 15 }, (_, i) => ({ id: "n" + i, signal: "f" })),
+    ...Array.from({ length: 15 }, (_, i) => ({ id: "g" + i, signal: "g" })),
+  ];
+  const stale = (search) =>
+    staleSignals(signals, stories, [{ storyId: "g3" }], search).map(
+      (s) => s.signal.id,
+    );
+  assert.deepEqual(stale(false), ["f", "k"]);
+  assert.deepEqual(stale(true), ["f"]);
+  const cap = {
+    id: "a",
+    product: "P",
+    capability: "Guest access",
+    terms: "guest accounts",
+  };
+  const evidence = [
+    { id: "x", title: "Contractors keep guest accounts", quote: "" },
+    { id: "y", title: "Partner portals leak", quote: "external partners" },
+  ];
+  const e = { OPENAI_API_KEY: random(), OPENAI_MODEL: "test" };
+  const found = await queries(
+    [{ cap, evidence }],
+    ["guest access"],
+    "openai",
+    e,
+    async () => ({
+      output: [
+        {
+          content: [
+            {
+              type: "output_text",
+              text: JSON.stringify({
+                queries: [
+                  {
+                    query: "contractor guest accounts",
+                    capability_id: "a",
+                    reason: "Fits",
+                  },
+                  {
+                    query: "Guest Access",
+                    capability_id: "a",
+                    reason: "Existing",
+                  },
+                  {
+                    query: "quarterly earnings",
+                    capability_id: "a",
+                    reason: "Off topic",
+                  },
+                  {
+                    query: "partner portal external partners",
+                    capability_id: "zz",
+                    reason: "Bad id",
+                  },
+                  { query: "single", capability_id: "a", reason: "Too short" },
+                ],
+              }),
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  assert.deepEqual(
+    found.map((q) => [q.type, q.term, q.evidence]),
+    [["add_query", "contractor guest accounts", ["x", "y"]]],
+  );
+  assert.deepEqual(await queries([{ cap, evidence }], [], "rules", e), []);
+});
 test("prompt evals score against review decisions without leaking them", async () => {
   const catalog = [
     {
@@ -675,7 +799,18 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
     EDITOR_TOKEN: random(),
     VIEWER_TOKEN: random(),
   };
-  const { server, store } = await createApp(db, env);
+  const sitePages = {
+    "https://vendor.example/":
+      '<link rel="alternate" type="application/rss+xml" href="/news.xml">',
+    "https://vendor.example/news.xml":
+      "<rss><channel><item><title>T</title><link>https://vendor.example/t</link><description>D</description></item></channel></rss>",
+  };
+  const { server, store } = await createApp(db, env, {
+    fetchText: async (u) => {
+      if (!(u in sitePages)) throw new Error("Not found");
+      return sitePages[u];
+    },
+  });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   t.after(async () => {
     server.close();
@@ -1069,6 +1204,52 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
     (await (await req("suggestions", { generate: true })).json()).added,
     0,
   );
+  // Source discovery: a productive site suggests its feed; a keyword without search is flagged.
+  for (const n of [1, 2])
+    await db.query(
+      "INSERT INTO matches(id,payload,status) VALUES($1,$2,'accepted')",
+      [
+        "v" + n,
+        JSON.stringify({
+          id: "v" + n,
+          storyId: "vendor-story-" + n,
+          capId: newCatalog[0].id,
+          title: "Vendor report " + n,
+          quote: "",
+          url: "https://vendor.example/post-" + n,
+        }),
+      ],
+    );
+  const kw = await store.signal({ kind: "keyword", value: "guest access" });
+  const discovered = await (
+    await req("suggestions", { generate: true })
+  ).json();
+  assert.equal(discovered.added, 2, JSON.stringify(discovered));
+  const sources = (await (await req("workspace")).json()).suggestions;
+  const feedSug = sources.find((x) => x.type === "add_feed");
+  const dropSug = sources.find((x) => x.type === "remove_signal");
+  assert.equal(feedSug.url, "https://vendor.example/news.xml");
+  assert.equal(feedSug.evidence.length, 2);
+  assert.equal(dropSug.capId, kw.id);
+  assert.equal(
+    JSON.parse((await call("list_catalog_suggestions")).content[0].text).find(
+      (x) => x.type === "add_feed",
+    ).url,
+    feedSug.url,
+  );
+  await req("suggestions", { id: feedSug.id, decision: "approved" });
+  await req("suggestions", { id: dropSug.id, decision: "approved" });
+  const saved = (await (await req("workspace")).json()).signals;
+  assert.deepEqual(
+    saved.map((x) => [x.kind, x.value]),
+    [["feed", "https://vendor.example/news.xml"]],
+  );
+  assert.equal(
+    (await (await req("suggestions", { generate: true })).json()).added,
+    0,
+  );
+  await db.query("DELETE FROM matches WHERE id IN ('v1','v2')");
+  await db.query("DELETE FROM feedback WHERE id LIKE 'signal:%'");
   // Prompt evals over the review decisions made so far.
   const ws = await (await req("workspace")).json();
   for (const m of ws.matches.filter((x) => x.review === "pending"))
