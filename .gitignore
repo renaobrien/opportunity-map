@@ -1,6 +1,8 @@
+# Credentials and deployment settings
 .env
 .env.*
 !.env.example
+# Private data, generated snapshots and build output
 data/
 dist/
 node_modules/
@@ -9,6 +11,7 @@ node_modules/
 *.log
 .DS_Store
 *.local.*
+# Certificates and private keys
 *.pem
 *.key
 *.p12
