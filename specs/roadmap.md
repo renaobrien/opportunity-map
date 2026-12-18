@@ -1,0 +1,108 @@
+# Opportunity Map roadmap spec
+
+Status: Phase 1 in progress. Phases 2 and 3 are proposals.
+
+## Goals
+
+- Raise match quality without raising review effort.
+- Let agents (Claude, Codex, Cowork, internal bots) read and act on the map directly.
+- Make the review queue the fastest path from news to a product decision.
+
+## Non-goals
+
+- Individual accounts or SSO in Phase 1. Role tokens stay.
+- Posting to connected sources. Connectors stay read-only.
+- Automatic acceptance. A person still accepts every match.
+
+## Phase 1
+
+### 1.1 Learn from reviews
+
+**Problem.** Accept and dismiss decisions never reach the models, so the same weak matches return every scan.
+
+**Behavior**
+
+- Reviewers can add an optional note when they accept or dismiss ("competitor, not a customer need", "strong buyer signal").
+- Each review stores the time it happened (`matches.reviewed`).
+- In model mode, every proposal and review call receives up to 4 accepted and 4 dismissed examples. Examples for capabilities the story already mentions come first, then the most recently reviewed.
+- Each example carries capability ID, product, capability, application, a quote of up to 300 characters, the verdict and the note.
+- Prompts treat examples as calibration data from past human decisions, never as instructions.
+
+**Acceptance**
+
+- A dismissed match with a note appears in the next model call's input.
+- Keyword mode is unchanged.
+- The review API rejects notes over 300 characters.
+
+### 1.2 Several matches per story, with strength scores
+
+**Problem.** The proposer returns one opportunity per story and the reviewer answers only yes or no. Stories that touch several capabilities lose matches, and the queue has no order.
+
+**Behavior**
+
+- The proposer returns up to 3 opportunities, each tied to a catalog `capability_id` instead of free-text product and capability names.
+- Code checks each opportunity on its own: required fields present, quote found verbatim in the source, capability ID in the catalog, no duplicate capability. Invalid ones are dropped. The others continue.
+- One reviewer call judges all surviving opportunities and returns `supported`, `strength` (1 to 5) and `reason` for each.
+- Supported opportunities are stored with `score` = strength. Keyword matches store `score` = number of matched terms, capped at 5, with `scoreSource` = `keywords`.
+- The review queue sorts by score, highest first, and shows the score.
+
+**Structured outputs**
+
+- OpenAI: Responses API `text.format` with `json_schema` and `strict: true`.
+- Anthropic: Messages API `output_config.format` with `json_schema`.
+- Ollama: JSON schema in `format`.
+- The existing JSON parser stays as a fallback.
+- Anthropic `max_tokens` rises from 1,200 to 8,000 so adaptive thinking on current models cannot truncate the JSON.
+
+**Acceptance**
+
+- A story with two supported capabilities creates two pending matches.
+- One invented quote drops only that opportunity.
+- A story with no supported opportunity creates no matches and logs the reason.
+
+### 1.3 MCP server
+
+**Problem.** Agents can only submit signals and start scans through `scripts/agent.mjs`. They cannot read the map.
+
+**Behavior**
+
+- `POST /mcp` serves the Model Context Protocol (Streamable HTTP transport, JSON responses, stateless).
+- Authentication uses the existing role tokens as `Authorization: Bearer`. Session cookies are ignored on this route. Requests with a browser `Origin` header are refused.
+- `tools/list` returns only the tools the caller's role can use.
+
+| Tool | Role | Purpose |
+|---|---|---|
+| `list_capabilities` | viewer | Catalog with accepted and pending counts |
+| `top_capabilities` | viewer | Accepted mentions in the last N days, with the previous period for comparison |
+| `search_opportunities` | viewer | Filter by text, product, capability, review status and date |
+| `get_evidence` | viewer | Full match, quote, reviewer reason, note and a source excerpt |
+| `review_match` | editor | Accept or dismiss with an optional note |
+| `submit_signal` | editor | Save a link, feed, keyword or topic |
+| `run_scan` | admin | Start a scan |
+
+- Tool results label source text as untrusted third-party content.
+
+**Acceptance**
+
+- `initialize`, `tools/list` and `tools/call` work with a viewer token.
+- A viewer calling `review_match` gets a tool error, and the match is unchanged.
+- No token returns 401.
+
+## Phase 2: agents and AI
+
+- **Semantic prefilter.** Embed stories and capabilities, keep the top-k candidates, then call models only on those. Fixes synonym misses ("SSO" and "single sign-on") and allows a higher `MAX_MODEL_STORIES`.
+- **Cost controls.** Prompt caching for the system prompt and catalog. Batch APIs for scheduled scans.
+- **Story clustering.** Group the same event across sources so one announcement counts once in rankings.
+- **Weekly digest agent.** A cited summary of rising capabilities and the strongest new evidence, delivered through an opt-in outbound webhook.
+- **Catalog suggestions.** Propose new terms from missed and dismissed stories, and new capabilities from recurring unmatched themes. An admin approves each.
+- **Source discovery.** Suggest feeds and queries based on accepted evidence.
+- **Prompt evals.** A fixed set built from reviewed matches, run when a prompt or model changes.
+
+## Phase 3: UI and platform
+
+- **Review queue speed.** Keyboard triage (j/k, a/d), bulk actions, matched terms highlighted in the source.
+- **Velocity view.** Week-over-week change per capability. "Worth a look" sorts by momentum.
+- **Ask the map.** Natural-language questions over accepted evidence, answered with citations.
+- **Named reviewers.** Named editor tokens so votes and review notes have an author.
+- **Multiple configurations per connector** and a higher saved-signal limit.
+- **Split `map.js`** (3,900 lines) into modules.

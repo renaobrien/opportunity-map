@@ -675,6 +675,24 @@ body .bar .primary {
 .candidate a {
   font-size: 14px;
 }
+.candidate .strength {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.candidate .note {
+  display: block;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.candidate .note input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
 #message:empty,
 #signError:empty {
   display: none;

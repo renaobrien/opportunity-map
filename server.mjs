@@ -14,6 +14,7 @@ import {
   assert,
 } from "./lib/connectors.mjs";
 import { generate } from "./lib/agents.mjs";
+import { mcp } from "./lib/mcp.mjs";
 // Serve only the browser assets listed here. Configuration secrets and agent code stay on the server.
 const files = {
   "index.html": "text/html",
@@ -44,6 +45,7 @@ export async function createApp(db, env) {
   assert(env.APP_SECRET !== env.ADMIN_TOKEN, "Use separate secrets.");
   await initialize(db);
   const store = monitor(db, env);
+  const agentTools = mcp(store, db);
   const roles = {
     admin: env.ADMIN_TOKEN,
     editor: env.EDITOR_TOKEN,
@@ -78,8 +80,49 @@ export async function createApp(db, env) {
         await db.query("SELECT 1");
         return send({ ok: true });
       }
-      if (!path.startsWith("/api/")) return send({ error: "Not found" }, 404);
       const token = (req.headers.authorization || "").replace(/^Bearer /, "");
+      // MCP accepts bearer tokens only, never cookies, and refuses browser origins.
+      if (path === "/mcp") {
+        if (req.method !== "POST") {
+          res.setHeader("Allow", "POST");
+          return send({ error: "Use POST." }, 405);
+        }
+        if (req.headers.origin)
+          return send({ error: "Browser origins are not accepted." }, 403);
+        const role = Object.keys(roles).find(
+          (k) => roles[k]?.length >= 24 && equal(token, roles[k]),
+        );
+        if (!role) {
+          res.setHeader("WWW-Authenticate", "Bearer");
+          return send({ error: "Access denied. Send a workspace token." }, 401);
+        }
+        let raw = "";
+        req.setEncoding("utf8");
+        for await (const part of req) {
+          raw += part;
+          assert(raw.length <= 50000, "Request too large.");
+        }
+        let message;
+        try {
+          message = JSON.parse(raw);
+        } catch {
+          return send(
+            {
+              jsonrpc: "2.0",
+              id: null,
+              error: { code: -32700, message: "Parse error." },
+            },
+            400,
+          );
+        }
+        const result = await agentTools(message, role);
+        if (!result) {
+          res.writeHead(202);
+          return res.end();
+        }
+        return send(result);
+      }
+      if (!path.startsWith("/api/")) return send({ error: "Not found" }, 404);
       const cookie =
         (req.headers.cookie || "")
           .split("; ")
@@ -318,15 +361,7 @@ export async function createApp(db, env) {
       }
       if (path === "/api/run") return send(await store.run());
       if (path === "/api/review") {
-        assert(
-          ["accepted", "dismissed"].includes(b.status),
-          "Select a review status.",
-        );
-        await db.query("UPDATE matches SET status=$1 WHERE id=$2", [
-          b.status,
-          id,
-        ]);
-        await store.log(role + " marked a match " + b.status);
+        await store.review(id, b.status, b.note || "", role);
         return send({ ok: true });
       }
       if (path === "/api/signal") {
@@ -334,24 +369,7 @@ export async function createApp(db, env) {
           await db.query("DELETE FROM feedback WHERE id=$1", ["signal:" + id]);
           return send({ ok: true });
         }
-        assert(
-          ["link", "feed", "keyword", "topic"].includes(b.kind),
-          "Invalid signal type.",
-        );
-        const item = {
-          id: randomUUID(),
-          kind: b.kind,
-          value: clean(b.value, 2000),
-          note: String(b.note || "").slice(0, 500),
-          watch: String(b.watch || "").slice(0, 30),
-        };
-        if (["link", "feed"].includes(item.kind))
-          assert(/^https:\/\//i.test(item.value), "Use an HTTPS URL.");
-        await db.query("INSERT INTO feedback(id,payload) VALUES($1,$2)", [
-          "signal:" + item.id,
-          JSON.stringify(item),
-        ]);
-        return send({ item });
+        return send({ item: await store.signal(b) });
       }
       if (path === "/api/vote") {
         assert(

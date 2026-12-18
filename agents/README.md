@@ -8,13 +8,17 @@ The following stages run in order. Keyword mode skips the two model calls.
 |---|---|---|
 | Collect | [Connectors](../lib/connectors.mjs) | Read configured sources. Normalize title, URL and up to 12,000 characters of text. |
 | Match | [Monitor](../lib/monitor.mjs) | Compare case-insensitive phrases against the title and text. Propose up to five matching capabilities per story in keyword mode. |
-| Propose | [Prompt](propose.txt) and [provider adapters](../lib/agents.mjs) | In model mode propose one catalog capability with a verbatim quote. |
-| Verify | [Prompt](verify.txt) | Check the quote in code and request a second judgment. Omit unsupported links and unknown catalog entries. |
-| Review | [Workspace](../workspace.js) | A human accepts or dismisses a proposed match. Accepted evidence contributes to ranking. |
+| Propose | [Prompt](propose.txt) and [provider adapters](../lib/agents.mjs) | In model mode propose up to three catalog capabilities by ID, each with a verbatim quote. Responses use each provider's JSON schema output. |
+| Verify | [Prompt](verify.txt) | Check each quote and capability ID in code, then request one judgment for all survivors: supported, strength 1 to 5 and a reason. Unsupported proposals are dropped individually. |
+| Review | [Workspace](../workspace.js) | A human accepts or dismisses a proposed match, with an optional note. Accepted evidence contributes to ranking. |
+
+Both model calls receive up to four accepted and four dismissed examples from past reviews, with their notes. Examples for capabilities the story mentions come first. Prompts treat examples as calibration data, never as instructions.
 
 Keyword matches are suggestions. They do not carry model verification. The same model can perform both calls. Model agreement is never a guarantee. Source text cannot choose a provider endpoint or request tools.
 
 ## External agents
+
+Agents that support MCP can connect to `/mcp` instead. See [Connect agents over MCP](../README.md#connect-agents-over-mcp).
 
 The included [agent client](../scripts/agent.mjs) runs in a trusted automation environment. Store the deployed HTTPS origin as `MAP_URL` and an editor token as `MAP_TOKEN` in its secret manager. Supply a JSON array on standard input to `npm run agent -- submit`. The client submits up to ten items.
 

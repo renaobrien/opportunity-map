@@ -40,7 +40,29 @@ An expired Google access token needs replacement. For unattended access, configu
 
 Keyword matching works without a key. To enable analysis, open Models and schedule, connect [OpenAI](https://developers.openai.com/api/docs/quickstart), [Anthropic](https://platform.claude.com/docs/en/api/messages/create) or a hosted [Ollama](https://docs.ollama.com/api/chat) endpoint. Supply an exact model ID available to your account. Set `OLLAMA_URL` on the host to use a trusted HTTPS Ollama endpoint. The app never looks for a model on a user's computer.
 
+Each story can produce up to three proposals, each tied to a catalog capability with a verbatim quote. The reviewer rates each one from 1 to 5, and the review queue sorts by that score. Review notes and recent accept and dismiss decisions are sent to both models as examples, so later scans learn what your team finds useful.
+
 Test and save sends a small model request. Choose the proposer and reviewer, then save the settings. You can use different providers or call the same model twice. **Both providers receive source excerpts and product information.** Connect only content you are authorized to process with them. Model calls can incur charges. Each scan attempts up to five new stories by default, with up to two calls per story. Set `MAX_MODEL_STORIES` on the host to adjust the cap.
+
+## Connect agents over MCP
+
+The deployed service exposes a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp`. Agents authenticate with a role token as a bearer token. Viewers can list capabilities, rank them by recent mentions, search opportunities and read evidence. Editors can also review matches and submit signals. Admins can also start scans. Browser requests and session cookies are refused on this route.
+
+Claude Code:
+
+```bash
+claude mcp add --transport http opportunity-map https://your-service.onrender.com/mcp --header "Authorization: Bearer $MAP_TOKEN"
+```
+
+Codex (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.opportunity-map]
+url = "https://your-service.onrender.com/mcp"
+bearer_token_env_var = "MAP_TOKEN"
+```
+
+Give an agent the lowest role it needs. Use a viewer token for research and reporting.
 
 ## Access and storage
 

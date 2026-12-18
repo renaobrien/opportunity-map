@@ -8,6 +8,7 @@ import { feedRows, publicText, collect, safeURL } from "../lib/connectors.mjs";
 import { match, seal, unseal } from "../lib/monitor.mjs";
 import { propose, generate } from "../lib/agents.mjs";
 const cap = {
+  id: "cap-1",
   product: "Access",
   capability: "Temporary access",
   status: "roadmap",
@@ -57,8 +58,11 @@ test("provider adapters and reviewer reject unsupported evidence", async () => {
     OLLAMA_URL: "https://example.org",
     OLLAMA_MODEL: "test",
   };
-  const adapter = (quote, ok) => async (url) =>
-    String(url).includes("openai.com")
+  const second = { ...cap, id: "cap-2", capability: "Session limits" };
+  const sent = [];
+  const adapter = (quotes, verdicts) => async (url, headers, body) => {
+    sent.push(body);
+    return String(url).includes("openai.com")
       ? {
           output: [
             {
@@ -66,9 +70,13 @@ test("provider adapters and reviewer reject unsupported evidence", async () => {
                 {
                   type: "output_text",
                   text: JSON.stringify({
-                    application: "Expire accounts",
-                    problem: "Guest access",
-                    quote,
+                    opportunities: quotes.map(([id, quote]) => ({
+                      capability_id: id,
+                      application: "Expire accounts",
+                      problem: "Guest access",
+                      buyer: "",
+                      quote,
+                    })),
                   }),
                 },
               ],
@@ -76,13 +84,68 @@ test("provider adapters and reviewer reject unsupported evidence", async () => {
           ],
         }
       : {
-          content: [{ type: "text", text: JSON.stringify({ supported: ok }) }],
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                verdicts: verdicts.map((ok, index) => ({
+                  index,
+                  supported: ok,
+                  strength: 4,
+                  reason: "Direct need",
+                })),
+              }),
+            },
+          ],
         };
-  const run = (q, ok) =>
-    propose(story, [cap], "openai", "anthropic", e, adapter(q, ok));
-  assert.equal((await run(story.text, true)).quote, story.text);
-  await assert.rejects(run("This quote is missing", true), /verbatim/);
-  await assert.rejects(run(story.text, false), /reviewer/);
+  };
+  const examples = [
+    { capability_id: "cap-1", verdict: "dismissed", note: "Not a buyer" },
+  ];
+  const run = (quotes, verdicts) =>
+    propose(
+      story,
+      [cap, second],
+      "openai",
+      "anthropic",
+      e,
+      adapter(quotes, verdicts),
+      examples,
+    );
+  const both = await run(
+    [
+      ["cap-1", story.text],
+      ["cap-2", "Guest accounts"],
+    ],
+    [true, true],
+  );
+  assert.deepEqual(
+    both.map((d) => [d.capId, d.score]),
+    [
+      ["cap-1", 4],
+      ["cap-2", 4],
+    ],
+  );
+  assert.equal(sent[0].text.format.type, "json_schema");
+  assert.equal(sent[1].output_config.format.type, "json_schema");
+  assert.deepEqual(JSON.parse(sent[0].input[0].content).examples, examples);
+  const partial = await run(
+    [
+      ["cap-1", "This quote is missing"],
+      ["cap-2", story.text],
+      ["unknown", story.text],
+    ],
+    [true],
+  );
+  assert.deepEqual(
+    partial.map((d) => d.capId),
+    ["cap-2"],
+  );
+  await assert.rejects(
+    run([["cap-1", "This quote is missing"]], [true]),
+    /No evidence/,
+  );
+  await assert.rejects(run([["cap-1", story.text]], [false]), /reviewer/);
   assert.deepEqual(
     await generate("ollama", e, "", "", async () => ({
       message: { content: '{"ok":true}' },
@@ -215,9 +278,67 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
     403,
   );
   assert.equal(
-    (await req("review", { id, status: "accepted" }, env.EDITOR_TOKEN)).status,
+    (
+      await req(
+        "review",
+        { id, status: "accepted", note: "Clear buyer need" },
+        env.EDITOR_TOKEN,
+      )
+    ).status,
     200,
   );
+  assert.equal((await store.examples([]))[0].note, "Clear buyer need");
+  const rpc = (method, params, token = env.VIEWER_TOKEN, extra = {}) =>
+    fetch(url + "/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        ...extra,
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+  const call = async (name, args = {}, token) =>
+    (await (await rpc("tools/call", { name, arguments: args }, token)).json())
+      .result;
+  assert.equal((await rpc("tools/list", {}, "bad")).status, 401);
+  assert.equal(
+    (
+      await rpc("tools/list", {}, env.VIEWER_TOKEN, {
+        Origin: "https://evil.example",
+      })
+    ).status,
+    403,
+  );
+  const init = await (
+    await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {} })
+  ).json();
+  assert.equal(init.result.protocolVersion, "2025-06-18");
+  const names = (t) =>
+    rpc("tools/list", {}, t)
+      .then((r) => r.json())
+      .then((r) => r.result.tools.map((x) => x.name));
+  assert(!(await names(env.VIEWER_TOKEN)).includes("review_match"));
+  assert((await names(env.ADMIN_TOKEN)).includes("run_scan"));
+  const top = JSON.parse(
+    (await call("top_capabilities", { days: 7 })).content[0].text,
+  );
+  assert.equal(top[0].mentions, 1);
+  const found = JSON.parse(
+    (await call("search_opportunities", { query: "access" })).content[0].text,
+  );
+  assert.equal(found[0].id, id);
+  const evidence = JSON.parse(
+    (await call("get_evidence", { id })).content[0].text,
+  );
+  assert.equal(evidence.review_note, "Clear buyer need");
+  assert(evidence.source_excerpt.includes("Guest accounts"));
+  assert.equal(
+    (await call("review_match", { id, status: "dismissed" })).isError,
+    true,
+  );
+  assert.equal((await call("top_capabilities", { days: 0 })).isError, true);
   assert.equal(
     (await (await req("workspace")).json()).matches[0].review,
     "accepted",

@@ -686,24 +686,37 @@
     });
   }
   function review() {
+    const queue = pending().sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    const strength = (m) =>
+      m.score == null
+        ? ""
+        : `<span class="strength" title="${m.scoreSource === "model" ? "Reviewer strength, 1 to 5" : "Matched catalog terms"}">${m.scoreSource === "model" ? "Strength " + m.score + "/5" : m.score + (m.score === 1 ? " term" : " terms")}</span>`;
     panel(
       "Review matches",
-      pending().length
-        ? pending()
+      queue.length
+        ? queue
             .map(
               (
                 m,
                 i,
-              ) => `<article class="candidate"><p>${esc(m.product)} / ${esc(m.capability)}</p><h3>${esc(m.application)}</h3><blockquote>${esc(m.quote)}</blockquote><p>${esc(m.reason)}</p>
-      ${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">Open source ↗</a>` : ""}${cloud.role !== "viewer" ? `<div class="buttons">${button("accept" + i, "Accept", true)}${button("dismiss" + i, "Dismiss")}</div>` : ""}</article>`,
+              ) => `<article class="candidate"><p>${esc(m.product)} / ${esc(m.capability)} ${strength(m)}</p><h3>${esc(m.application)}</h3><blockquote>${esc(m.quote)}</blockquote><p>${esc(m.reason)}</p>
+      ${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">Open source ↗</a>` : ""}${cloud.role !== "viewer" ? `<label class="note">Why? Optional. Later scans learn from it.<input id="note${i}" maxlength="300" placeholder="e.g. competitor news, not a customer need"></label><div class="buttons">${button("accept" + i, "Accept", true)}${button("dismiss" + i, "Dismiss")}</div>` : ""}</article>`,
             )
             .join("")
         : "<p>No pending matches. Run a scan or review the news inbox.</p>",
     );
-    pending().forEach((m, i) =>
+    queue.forEach((m, i) =>
       ["accepted", "dismissed"].forEach((status, j) =>
         bind((j ? "dismiss" : "accept") + i, () =>
-          act(() => api("review", { id: m.id, status }), review),
+          act(
+            () =>
+              api("review", {
+                id: m.id,
+                status,
+                note: $("note" + i)?.value.trim() || "",
+              }),
+            review,
+          ),
         ),
       ),
     );
