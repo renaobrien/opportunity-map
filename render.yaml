@@ -1,0 +1,29 @@
+# An always-on service runs the scheduler. Review the plans before deploying.
+services:
+  - type: web
+    name: opportunity-map
+    runtime: node
+    plan: starter
+    autoDeployTrigger: off
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24.14.0"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: opportunity-data
+          property: connectionString
+      - key: APP_SECRET
+        generateValue: true
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: EDITOR_TOKEN
+        generateValue: true
+      - key: VIEWER_TOKEN
+        generateValue: true
+databases:
+  - name: opportunity-data
+    plan: basic-256mb
+    ipAllowList: []

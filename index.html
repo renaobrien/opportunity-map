@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Opportunity Map</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="map.css">
+  <link rel="stylesheet" href="workspace.css">
+</head>
+<body>
+<noscript>Enable JavaScript to set up your map.</noscript>
+<div id="setup"></div>
+<dialog id="settings" aria-labelledby="dialogTitle"></dialog>
+<div id="app" hidden>
+<div class="hero">
+  <div class="wrap">
+    <header class="bar">
+      <div class="brand" data-brand></div>
+      <nav class="pnav" id="pnav" aria-label="Pages"></nav>
+      <button class="btn" id="manage">Workspace</button>
+      <button class="ctl" id="theme" aria-label="Switch light or dark">Dark</button>
+    </header>
+    <div class="map-tools">
+      <div id="mode"></div>
+      <div class="tools">
+        <div class="hseg" id="period" role="group" aria-label="Period"></div>
+        <select id="day" class="ctl" aria-label="Day the period ends"></select>
+      </div>
+    </div>
+    <div id="fixbar"></div>
+    <section class="dash" id="dash" aria-label="Overview">
+      <div id="warn" hidden></div>
+      <div class="stats" id="kpis"></div>
+      <div class="panel pmap"><div class="prio-title"><h3>Priority map</h3><span id="asOf"></span></div><div id="pm"></div><div id="pmList"></div></div>
+      <div class="charts">
+        <div class="panel"><h3>Product mentions in the news</h3><div id="chProd"></div></div>
+        <div class="panel"><h3>Events by type</h3><p class="sub" id="chTypeSub"></p><div id="chType"></div></div>
+      </div>
+      <div class="charts">
+        <div class="panel"><h3>News review funnel</h3><div id="chFunnel"></div></div>
+        <div class="panel"><h3>Verified product links</h3><div id="chClaims"></div></div>
+      </div>
+      <div class="dsec"><div class="sec-h"><h2>Worth a look</h2></div><div class="tiles" id="look"></div></div>
+      <details class="brk"><summary>Breakdown by product and problem</summary><div class="brk-in">
+      <div class="dsec">
+        <div class="sec-h"><h2>Products against problems</h2><span class="sec-n" id="ppN"></span></div>
+        <div class="pgrid" id="ppGrid"></div><div id="ppMore"></div>
+      </div>
+      <div class="dsec">
+        <div class="sec-h"><h2>To build, by product</h2><span class="sec-n" id="needN"></span></div>
+        <div class="pgrid" id="needGrid"></div><div id="needMore"></div>
+      </div>
+      <div class="dsec" id="trendSec" hidden>
+        <div class="sec-h"><h2>Problems over time</h2></div>
+        <div class="panel" id="trend"></div>
+      </div>
+      </div></details>
+      <p class="foot" id="daySub"></p>
+    </section>
+  </div>
+</div>
+
+<main class="wrap">
+  <div id="phead"></div>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+  <div class="toolbar" id="toolbar">
+    <input id="q" class="search" type="search" placeholder="Search opportunities and sources" aria-label="Search">
+    <details class="pop" id="filterPop"><summary class="btn" id="filterSum">Filters</summary><div class="popbox" id="filterBox"></div></details>
+    <span class="grow"></span>
+    <details class="pop"><summary class="btn">Export</summary><div class="popbox right" id="exportBox"></div></details>
+    <button class="btn primary" id="submitBtn">Save a signal</button>
+  </div>
+  <div class="chips" id="active"></div>
+  <div id="submitWrap" hidden></div>
+  <div id="view"></div>
+</main>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="Details"><button class="btn dr-x" id="drX" aria-label="Close">Close</button><div id="drBody"></div></aside>
+
+</div>
+<!-- packaged snapshot -->
+<script src="config.js"></script>
+<script src="map.js"></script>
+<script src="workspace.js"></script>
+</body>
+</html>

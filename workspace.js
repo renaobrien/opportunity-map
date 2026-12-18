@@ -1,0 +1,793 @@
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const config = window.mapConfig;
+  const snapshot = window.packagedMap;
+  let state = {
+    organization: config.organization,
+    accent: config.accent,
+    signals: [],
+    votes: {},
+  };
+  let demo = false,
+    cloud = null;
+  const hosted = document.documentElement.dataset.hosted === "true";
+  const repo = config.repository;
+  const deploy = "https://render.com/deploy?repo=" + encodeURIComponent(repo);
+  const escapeText = (text) =>
+    String(text || "").replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c],
+    );
+  const date = new Date();
+  const today = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
+  const mark =
+    '<svg aria-hidden="true" viewBox="0 0 36 36" width="32" height="32"><path fill="currentColor" d="M1 30V17h8v13zm12 0V10h8v20zm12 0V3h8v27z"/><path fill="var(--accent)" d="M1 5h8v8H1z"/></svg>';
+  function brand() {
+    const label = state.organization || config.organization;
+    const name = label ? label + " / " + config.title : config.title;
+    document.title = name;
+    const logo = config.logo
+      ? '<img class="brand-logo" alt="" src="' + escapeText(config.logo) + '">'
+      : mark;
+    document
+      .querySelectorAll("[data-brand]")
+      .forEach(
+        (el) =>
+          (el.innerHTML =
+            logo +
+            "<h1>" +
+            (label ? "<b>" + escapeText(label) + "</b><i> / </i>" : "") +
+            escapeText(config.title) +
+            "</h1>"),
+      );
+    const root = document.documentElement.style;
+    let color = state.accent;
+    if (!/^#[a-f0-9]{6}$/i.test(color)) color = "#C63D21";
+    const rgb = color.match(/\w\w/g).map((n) => parseInt(n, 16));
+    root.setProperty("--brand", color);
+    root.setProperty("--night", "color-mix(in srgb," + color + " 55%,white)");
+    root.setProperty("--rgb", rgb.join(","));
+    root.setProperty(
+      "--contrast",
+      rgb[0] * 0.299 + rgb[1] * 0.587 + rgb[2] * 0.114 > 153 ? "#111" : "#fff",
+    );
+  }
+  function download(name, content, type = "application/json") {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  function demoEntries() {
+    const rows = [
+      [
+        "Access",
+        "Temporary access",
+        "roadmap",
+        "Give contractors a pass that expires at the end of a shift",
+        "Shared accounts remain active after handover.",
+        "Operations leads",
+      ],
+      [
+        "Access",
+        "Temporary access",
+        "roadmap",
+        "Set a 30-minute limit on supplier visits",
+        "Supplier visits regularly run past their booked time.",
+        "Site managers",
+      ],
+      [
+        "Access",
+        "Temporary access",
+        "roadmap",
+        "Grant incident responders access for one hour",
+        "On-call engineers need brief access during outages.",
+        "Response teams",
+      ],
+      [
+        "Access",
+        "Temporary access",
+        "roadmap",
+        "Automatically close guest accounts after training",
+        "Training accounts are still active the following month.",
+        "Training coordinators",
+      ],
+      [
+        "Insights",
+        "Activity history",
+        "covered",
+        "Export a weekly access review",
+        "Auditors request a timeline of permission changes.",
+        "Auditors",
+      ],
+      [
+        "Insights",
+        "Activity history",
+        "covered",
+        "Show the last editor on every shared file",
+        "Editors need to trace changes made overnight.",
+        "Editors",
+      ],
+      [
+        "Insights",
+        "Activity history",
+        "covered",
+        "Trace every change to a support ticket",
+        "Escalations lack a clear handoff history.",
+        "Support leads",
+      ],
+      [
+        "Automation",
+        "Approval routing",
+        "gap",
+        "Route large purchases to a second reviewer",
+        "High-value orders only receive one approval.",
+        "Finance teams",
+      ],
+      [
+        "Automation",
+        "Approval routing",
+        "gap",
+        "Send urgent requests to the on-call reviewer",
+        "Time-sensitive requests wait in an unattended inbox.",
+        "Service managers",
+      ],
+      [
+        "Insights",
+        "Anomaly alerts",
+        "roadmap",
+        "Flag unusual download volumes",
+        "Large file transfers are found during monthly reviews.",
+        "Security analysts",
+      ],
+      [
+        "Insights",
+        "Anomaly alerts",
+        "roadmap",
+        "Detect unexpected after-hours activity",
+        "Weekend activity goes unnoticed until Monday.",
+        "Administrators",
+      ],
+      [
+        "Access",
+        "Device inventory",
+        "covered",
+        "List idle devices before contract renewal",
+        "Teams pay for devices they no longer use.",
+        "IT managers",
+      ],
+      [
+        "Automation",
+        "Batch editing",
+        "gap",
+        "Update a whole group in one action",
+        "New hires require dozens of manual changes.",
+        "Team leads",
+      ],
+    ];
+    const headlines = [
+      "Facilities platform adds timed passes for contractors",
+      "Supplier review finds old visitor credentials still in use",
+      "Incident response teams test one-hour access windows",
+      "Training provider pilots expiring guest accounts",
+      "Audit teams call for weekly access reports",
+      "Collaboration tools add version histories for shared files",
+      "Help desk survey finds gaps in escalation records",
+      "Procurement teams introduce a second sign-off for large orders",
+      "Service desks trial automatic escalation for urgent tickets",
+      "Security teams shorten the time to detect bulk downloads",
+      "Weekend activity becomes a focus for access reviews",
+      "IT survey links unused devices to unnecessary renewals",
+      "Growing teams ask for faster group onboarding",
+    ];
+    return rows.map(
+      ([product, capability, status, application, problem, buyer], i) => ({
+        title: headlines[i],
+        quote: problem,
+        reason:
+          "This example connects a reported need to " +
+          capability.toLowerCase() +
+          ".",
+        id: "sample-" + i,
+        product,
+        capability,
+        status,
+        application,
+        problem,
+        buyer,
+        date: today,
+        url: "",
+        source: [
+          "Security bulletin",
+          "Industry news",
+          "Research digest",
+          "Release notes",
+        ][i % 4],
+      }),
+    );
+  }
+  function compile(entries) {
+    const days = new Map(),
+      caps = new Map(),
+      priorities = new Map();
+    for (const row of entries) {
+      const {
+        id,
+        product,
+        capability,
+        status,
+        application,
+        source,
+        problem,
+        date,
+        buyer,
+        url,
+      } = row;
+      if (!days.has(date)) days.set(date, { date, items: [], sources: [] });
+      const day = days.get(date);
+      if (!day.sources.some((s) => s.name === source))
+        day.sources.push({
+          name: source,
+          kind: "business_news",
+          status: "ok",
+          publisher: "primary",
+          reason: demo
+            ? "Illustrative source"
+            : "Collected by the monitoring service",
+          address: url,
+        });
+      const ref = JSON.stringify([product, capability]);
+      if (!caps.has(ref)) {
+        const code = "C" + (caps.size + 1);
+        caps.set(ref, {
+          id: code,
+          name: capability,
+          product,
+          status: { covered: "released", roadmap: "planned", gap: "unknown" }[
+            status
+          ],
+          source,
+        });
+        priorities.set(ref, {
+          id: code,
+          name: capability,
+          product,
+          signals: [],
+          score: 0,
+        });
+      }
+      const cap = caps.get(ref),
+        priority = priorities.get(ref);
+      priority.signals.push({
+        date,
+        title: application,
+        kind_text: source,
+        url,
+      });
+      priority.score++;
+      const op = {
+        id,
+        application,
+        products: [product],
+        kind: "product_initiative",
+        how: row.reason || application,
+        label: status,
+        capability_ids: [cap.id],
+        gap_ids: [],
+        exists_today: status === "covered" ? [cap.id] : [],
+        needs_building: { capabilities: status === "roadmap" ? [cap.id] : [] },
+        new_feature: status === "gap" ? capability : "",
+        buyer_segment: buyer || "Unspecified audience",
+        why_it_matters: problem,
+        evidence: row.quote ? [{ quote: row.quote, found: true }] : [],
+        unconfirmed_reasons: [],
+        verification: { details: [] },
+      };
+      day.items.push({
+        id,
+        title: row.title || problem || source,
+        url,
+        published: date,
+        sources: [{ source, url }],
+        severity: {},
+        opportunities: [op],
+      });
+    }
+    for (const c of cloud?.catalog || []) {
+      const ref = JSON.stringify([c.product, c.capability]);
+      if (!caps.has(ref))
+        caps.set(ref, {
+          id: c.id,
+          name: c.capability,
+          product: c.product,
+          status: { covered: "released", roadmap: "planned", gap: "unknown" }[
+            c.status
+          ],
+          source: "Product catalog",
+        });
+    }
+    if (!days.size) days.set(today, { date: today, items: [], sources: [] });
+    return {
+      manual: true,
+      days: [...days.values()],
+      catalog: {
+        capabilities: [...caps.values()],
+        snapshot: {
+          as_of: entries
+            .map((e) => e.date)
+            .sort()
+            .at(-1),
+        },
+      },
+      priority: {
+        capabilities: [...priorities.values()].sort(
+          (a, b) => b.score - a.score,
+        ),
+      },
+    };
+  }
+  const dialog = $("settings");
+  function modal(title, html) {
+    dialog.innerHTML =
+      '<div class="modal-head"><h2 id="dialogTitle">' +
+      title +
+      '</h2><button type="button" class="x" id="dismiss" aria-label="Close">×</button></div>' +
+      html;
+    $("dismiss").onclick = () => dialog.close();
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+  function branding() {
+    return `<label>Organization name <span>Optional</span><input name="organization" maxlength="50" placeholder="Your organization" value="${escapeText(state.organization)}"></label>
+    <label>Accent color<div class="picker"><input type="color" name="accent" aria-label="Accent color" value="${escapeText(state.accent)}"><output>${escapeText(state.accent)}</output></div></label>`;
+  }
+  function terrain() {
+    let paths = "";
+    for (let i = 0; i < 33; i++) {
+      let d = "";
+      for (let j = 0; j <= 240; j++) {
+        const a = (j * Math.PI) / 120,
+          r = 15 + i * 10,
+          noise =
+            1 +
+            0.085 * Math.sin(a * 3 + i * 0.052) +
+            0.055 * Math.cos(a * 5 - i * 0.041) +
+            0.021 * Math.sin(a * 8);
+        const x =
+          290 +
+          Math.cos(a) * r * noise * 1.2 +
+          36 * Math.sin(i * 0.16) +
+          (28 * Math.sin(2 * a) * i) / 25;
+        const y =
+          190 +
+          Math.sin(a) * r * noise * 0.87 +
+          i * 2 -
+          (16 * Math.cos(3 * a) * i) / 20 -
+          0.29 * (x - 290);
+        d += (j ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+      }
+      paths +=
+        '<path d="' +
+        d +
+        'Z" stroke-width="' +
+        (i % 5 === 0 ? 1.4 : 0.8) +
+        '"/>';
+    }
+    return `<svg viewBox="0 0 580 454" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+      <defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="currentColor" opacity=".26"/></pattern></defs>
+      <rect width="580" height="454" fill="url(#dots)"/><g stroke="currentColor" opacity=".44" fill="none">${paths}</g>
+      <path d="M84 320L187 257 290 190 398 218 508 105" stroke="var(--accent)" fill="none" stroke-width="2.8" stroke-dasharray="6 4"/>
+      ${[
+        [84, 320],
+        [187, 257],
+        [290, 190],
+        [398, 218],
+        [508, 105],
+      ]
+        .map(
+          ([x, y], i) =>
+            `<g transform="translate(${x} ${y})"><circle r="${i === 2 ? 20 : 10}" fill="var(--bg)" stroke="var(--accent)" stroke-width="2"/><circle r="${i === 2 ? 13 : 5}" fill="var(--accent)"/></g>`,
+        )
+        .join("")}
+      </svg>`;
+  }
+  const esc = escapeText;
+  const button = (id, label, primary = false) =>
+    `<button type="button" class="btn ${primary ? "primary" : ""}" id="${id}">${label}</button>`;
+  const bind = (id, action) => {
+    if ($(id)) $(id).onclick = action;
+  };
+  async function api(path, data, token) {
+    const res = await fetch("/api/" + path, {
+      method: data ? "POST" : "GET",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+      },
+      body: data ? JSON.stringify(data) : undefined,
+    });
+    const json = await res.json();
+    if (!res.ok) throw Error(json.error || "Request failed.");
+    return json;
+  }
+  async function refresh() {
+    cloud = await api("workspace");
+    state = { ...cloud.options, votes: cloud.votes, signals: cloud.signals };
+    brand();
+  }
+  function landing() {
+    $("setup").innerHTML =
+      `<div class="shell"><header><div class="brand" data-brand></div><button class="quiet" id="guide">Setup guide <span>↗</span></button></header>
+      <div class="welcome"><section class="intro"><div class="eyebrow"><i></i> Product intelligence</div>
+        <h2>See where news<br>meets your<br>roadmap.</h2>
+        <p>Track industry news against your product catalog. See which capabilities keep coming up, what you already offer, and where to build next.</p>
+        ${
+          hosted
+            ? `<form id="signin" class="stack-form"><label>Workspace access token<input type="password" name="token" autocomplete="current-password" required></label><button class="btn primary">Open workspace →</button><p id="signError" role="alert"></p></form>`
+            : `<a class="btn primary wide" href="${deploy}" target="_blank" rel="noopener">Deploy your map <span>↗</span></a><a class="quiet" href="${repo}" target="_blank" rel="noopener">View on GitHub ↗</a>`
+        }
+      </section><aside class="example"><div class="art" id="art"></div><div class="sample"><div><h3>Explore a sample map</h3><p>Fictional entries disappear when you exit.</p></div>${button("demo", "Explore demo &nbsp; ↗")}</div></aside></div>
+      <footer><span>Opportunity Map</span><span>${hosted ? "Private workspace" : "White-label edition"}</span></footer></div>`;
+    brand();
+    $("art").innerHTML = terrain();
+    bind("demo", () => {
+      demo = true;
+      launch();
+    });
+    bind("guide", guide);
+    if (hosted)
+      $("signin").onsubmit = async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        try {
+          await api("login", {}, form.elements.token.value.trim());
+          form.reset();
+          await refresh();
+          launch();
+        } catch (err) {
+          $("signError").textContent = err.message;
+        }
+      };
+  }
+  function guide() {
+    modal(
+      "From news to your first match",
+      `<div class="guide">
+      <h3>1. Open a workspace</h3><p>${hosted ? "Use the access token from your administrator." : "Deploy a private workspace on Render. Review hosting costs before confirming. Open the deployed URL and sign in with the generated admin token."}</p>
+      <h3>2. Describe your product</h3><p>Add a capability, its availability and phrases that might appear in news coverage. For example, a team building access controls might track “temporary access” and “guest accounts”.</p>
+      <h3>3. Connect a source</h3><p>Start with an HTTPS news feed. Test access and save it. You can also connect GitHub, Slack, Google Docs or Notion.</p>
+      <h3>4. Run a scan</h3><p>Keyword matching works without a model key. For AI analysis, connect a provider and choose a proposer and reviewer. Enable a daily scan when ready.</p>
+      <h3>5. Review the evidence</h3><p>Review each proposed match and accept or dismiss it. Only accepted matches enter the ranking. Select a capability to see the articles behind it.</p>
+      <h3>Remove sample data</h3><p>Choose Exit demo or close the tab. The demo never writes to the workspace database.</p>${button("gotIt", "Got it", true)}</div>`,
+    );
+    bind("gotIt", () => (cloud ? manage() : dialog.close()));
+  }
+  function panel(title, body) {
+    modal(
+      title,
+      `<div class="guide">${body}<p class="error" id="message" role="status"></p><div class="buttons">${button("back", "← Workspace")}${button("done", "View map")}</div></div>`,
+    );
+    bind("back", manage);
+    bind("done", () =>
+      !cloud.catalog.length ? dialog.close() : location.reload(),
+    );
+    $("dismiss").onclick = () =>
+      !cloud.catalog.length ? dialog.close() : location.reload();
+  }
+  async function act(task, after) {
+    const msg = $("message");
+    if (msg) msg.textContent = "Working…";
+    const buttons = [...dialog.querySelectorAll("button")];
+    buttons.forEach((b) => (b.disabled = true));
+    try {
+      const result = await task();
+      await refresh();
+      if (after) after(result);
+      else if (msg) msg.textContent = result.message || "Saved.";
+    } catch (e) {
+      if (msg) msg.textContent = e.message;
+      else alert(e.message);
+    } finally {
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  }
+  const admin = () => cloud.role === "admin";
+  const pending = () => cloud.matches.filter((m) => m.review === "pending");
+  function manage() {
+    const a = admin(),
+      connected = cloud.available.filter((s) => s.connected && !s.model).length;
+    modal(
+      "Workspace",
+      `<div class="guide"><p>Signed in as ${esc(cloud.role)} · ${cloud.options.enabled ? "Daily scan at " + String(cloud.options.hour).padStart(2, "0") + ":00 UTC" : "Schedule off"}</p>
+      ${a ? `<div class="menu">${button("identity", "01 &nbsp; Branding")}${button("catalog", "02 &nbsp; Product catalog · " + cloud.catalog.length)}${button("sourcesMenu", "03 &nbsp; News &amp; sources · " + connected)}${button("agents", "04 &nbsp; Models &amp; schedule")}${button("scan", "Run a scan →", true)}</div>` : ""}
+      ${button("review", "Review matches · " + pending().length)}${button("log", "News inbox &amp; activity")}
+      <p id="message" role="status"></p><div class="buttons">${button("help", "Guide")}${button("logout", "Sign out")}${button("done", "View map")}</div></div>`,
+    );
+    bind("identity", identity);
+    bind("catalog", () => catalog());
+    bind("sourcesMenu", () => connectors(false));
+    bind("agents", () => connectors(true));
+    bind("review", review);
+    bind("help", guide);
+    bind("log", historyPanel);
+    bind("logout", async () => {
+      await api("logout", {});
+      location.reload();
+    });
+    bind("done", () =>
+      !cloud.catalog.length ? dialog.close() : location.reload(),
+    );
+    bind("scan", () =>
+      act(
+        () => api("run", {}),
+        (r) => {
+          manage();
+          $("message").textContent = r.message + " · See activity for details.";
+        },
+      ),
+    );
+    $("dismiss").onclick = () =>
+      !cloud.catalog.length ? dialog.close() : location.reload();
+  }
+  function identity() {
+    panel(
+      "Branding",
+      `<form class="stack-form" id="brandForm">${branding()}<button class="btn primary">Save branding</button></form>`,
+    );
+    const form = $("brandForm");
+    form.elements.accent.oninput = (e) =>
+      (form.querySelector("output").value = e.target.value);
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      act(() => api("options", Object.fromEntries(new FormData(form))), manage);
+    };
+  }
+  function catalog(c = {}) {
+    panel(
+      "Product catalog",
+      `<p>Map each capability to the phrases you expect to see in news. The availability you choose controls how the map labels matches.</p>
+      <form class="stack-form" id="capForm"><label>Product<input name="product" required maxlength="100" value="${esc(c.product)}"></label>
+      <label>Capability<input name="capability" required maxlength="120" value="${esc(c.capability)}"></label>
+      <label>Availability<select name="status"><option value="covered">Exists today</option><option value="roadmap">On the roadmap</option><option value="gap">Needs a new feature</option></select></label>
+      <label>Search phrases, separated by commas<input required name="terms" maxlength="700" placeholder="temporary access, guest accounts" value="${esc(c.terms)}"></label>
+      <button class="btn primary">${c.id ? "Update" : "Add"} capability</button></form>
+      <div>${cloud.catalog.map((v, i) => `<div class="signal"><div>${esc(v.capability)}<p>${esc(v.product)}</p></div>${button("edit" + i, "Edit")}${button("del" + i, "Remove")}</div>`).join("")}</div>`,
+    );
+    const form = $("capForm");
+    form.elements.status.value = c.status || "covered";
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      act(
+        () =>
+          api("catalog", {
+            ...Object.fromEntries(new FormData(form)),
+            id: c.id,
+          }),
+        () => catalog(),
+      );
+    };
+    cloud.catalog.forEach((v, i) => {
+      bind("edit" + i, () => catalog(v));
+      bind("del" + i, () => {
+        if (
+          confirm(
+            "Stop tracking this capability? Historical matches will remain.",
+          )
+        )
+          act(
+            () => api("catalog", { id: v.id, remove: true }),
+            () => catalog(),
+          );
+      });
+    });
+  }
+  function connectors(model) {
+    const list = cloud.available.filter((c) => c.model === model),
+      o = cloud.options;
+    const choices = (selected) =>
+      [
+        ["rules", "Keyword matching"],
+        ...list.filter((c) => c.connected).map((c) => [c.id, c.name]),
+      ]
+        .map(
+          ([key, name]) =>
+            `<option value="${key}" ${key === selected ? "selected" : ""}>${name}</option>`,
+        )
+        .join("");
+    panel(
+      model ? "Models and schedule" : "News and sources",
+      `
+      <p>${model ? "Keyword matching needs no model. When enabled, AI sends source excerpts and catalog details to the selected providers. Their usage fees may apply." : "Select a connector to test access. Start with an RSS or Atom feed for a key-free scan. Access is read-only."}</p>
+      <div class="menu">${list.map((c) => button("service" + c.id, esc(c.name) + "<span>" + (c.connected ? "Connected" : "Set up →") + "</span>")).join("")}</div>
+      ${
+        model
+          ? `<form id="scanForm" class="stack-form"><label>Proposer<select name="provider">${choices(o.provider)}</select></label><label>Reviewer<select name="reviewer">${choices(o.reviewer)}</select></label>
+      <label>Daily scan hour in UTC<input type="number" name="hour" min="0" max="23" required value="${o.hour}"></label>
+      <label class="schedule"><input type="checkbox" name="enabled" ${o.enabled ? "checked" : ""}> Enable daily scans</label>
+      <button class="btn primary">Save monitoring settings</button></form>`
+          : ""
+      }`,
+    );
+    list.forEach((c) => bind("service" + c.id, () => connect(c)));
+    if (model) {
+      const f = $("scanForm"),
+        p = f.elements.provider,
+        r = f.elements.reviewer;
+      function sync() {
+        r.disabled = p.value === "rules";
+        if (!r.disabled && r.value === "rules") r.value = p.value;
+      }
+      p.onchange = sync;
+      sync();
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        act(
+          () =>
+            api("options", {
+              provider: p.value,
+              reviewer: r.value,
+              hour: +f.elements.hour.value,
+              enabled: f.elements.enabled.checked,
+            }),
+          manage,
+        );
+      };
+    }
+  }
+  function connect(c) {
+    panel(
+      c.name,
+      `<p>${esc(c.help)}</p><form id="connectForm" class="stack-form" autocomplete="off">
+      ${c.fields
+        .filter((f) => f !== "OLLAMA_URL")
+        .map((f) => {
+          const key = f.replace("?", ""),
+            secret = /TOKEN|KEY|SECRET/.test(key);
+          return `<label>${esc(key.replaceAll("_", " "))}${f.endsWith("?") ? " (optional)" : ""}<input name="${key}" type="${secret ? "password" : "text"}" value="${esc(c.values[key])}" placeholder="${secret && c.connected ? "Leave blank to retain secret" : ""}" autocomplete="off"></label>`;
+        })
+        .join("")}
+      <p>${c.model ? "Testing sends a short model request. Provider fees may apply." : "Testing reads the selected source without adding items to your map."} Secrets are encrypted on the server.</p>
+      <button class="btn primary">Test and save</button></form>${c.connected ? button("remove", "Disconnect") : ""}`,
+    );
+    bind("back", () => connectors(c.model));
+    $("connectForm").onsubmit = (e) => {
+      e.preventDefault();
+      const values = Object.fromEntries(new FormData(e.target));
+      act(
+        () => api("connect", { id: c.id, values }),
+        (r) => {
+          connectors(c.model);
+          $("message").textContent = r.message + " Saved.";
+        },
+      );
+    };
+    bind("remove", () => {
+      if (confirm("Disconnect this service and remove its stored credentials?"))
+        act(
+          () => api("connect", { id: c.id, remove: true }),
+          () => connectors(c.model),
+        );
+    });
+  }
+  function review() {
+    panel(
+      "Review matches",
+      pending().length
+        ? pending()
+            .map(
+              (
+                m,
+                i,
+              ) => `<article class="candidate"><p>${esc(m.product)} / ${esc(m.capability)}</p><h3>${esc(m.application)}</h3><blockquote>${esc(m.quote)}</blockquote><p>${esc(m.reason)}</p>
+      ${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">Open source ↗</a>` : ""}${cloud.role !== "viewer" ? `<div class="buttons">${button("accept" + i, "Accept", true)}${button("dismiss" + i, "Dismiss")}</div>` : ""}</article>`,
+            )
+            .join("")
+        : "<p>No pending matches. Run a scan or review the news inbox.</p>",
+    );
+    pending().forEach((m, i) =>
+      ["accepted", "dismissed"].forEach((status, j) =>
+        bind((j ? "dismiss" : "accept") + i, () =>
+          act(() => api("review", { id: m.id, status }), review),
+        ),
+      ),
+    );
+  }
+  function historyPanel() {
+    panel(
+      "News inbox and activity",
+      `<h3>Recent activity</h3>${cloud.history.map((h) => `<p>${esc(new Date(h.happened).toLocaleString())} · ${esc(h.note)}</p>`).join("") || "<p>No runs yet.</p>"}<h3>Recent news</h3>${cloud.stories.map((s) => `<p>${esc(s.source)} · ${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>` : esc(s.title)}</p>`).join("") || "<p>No news collected yet.</p>"}`,
+    );
+  }
+  function launch() {
+    $("setup").replaceChildren();
+    $("app").hidden = false;
+    brand();
+    const mode = $("mode"),
+      readonly = !!snapshot || cloud?.role === "viewer";
+    if (demo) {
+      mode.innerHTML =
+        "<strong>Demo</strong> Fictional data · Changes disappear on exit";
+      $("manage").textContent = "Exit demo";
+      $("manage").classList.add("primary");
+      bind("manage", () => {
+        location.replace(location.pathname);
+      });
+    } else if (snapshot) {
+      mode.textContent = "Private snapshot · Read only";
+      $("manage").hidden = true;
+    } else {
+      mode.innerHTML =
+        button("pending", "Review matches · " + pending().length, true) +
+        " " +
+        button("inbox", "News inbox");
+      bind("pending", review);
+      bind("inbox", historyPanel);
+      bind("manage", manage);
+    }
+    const items = demo
+      ? demoEntries()
+      : cloud?.matches.filter((m) => m.review === "accepted") || [];
+    window.startMap(snapshot || compile(items), {
+      demo,
+      readonly,
+      download,
+      votes: state.votes,
+      signals: state.signals,
+      async vote(id, value) {
+        try {
+          if (!demo) await api("vote", { id, value });
+          state.votes[id] = value;
+          return true;
+        } catch (e) {
+          alert(e.message);
+          return false;
+        }
+      },
+      async saveSignal(s) {
+        try {
+          state.signals.push(demo ? s : (await api("signal", s)).item);
+          return true;
+        } catch (e) {
+          alert(e.message);
+          return false;
+        }
+      },
+      async removeSignal(i) {
+        try {
+          if (!demo)
+            await api("signal", { id: state.signals[i].id, remove: true });
+          state.signals.splice(i, 1);
+          return true;
+        } catch (e) {
+          alert(e.message);
+          return false;
+        }
+      },
+    });
+    if (
+      cloud &&
+      admin() &&
+      !cloud.catalog.length &&
+      !location.hash.includes("sources") &&
+      !location.search
+    )
+      manage();
+  }
+  if (snapshot) launch();
+  else if (hosted) refresh().then(launch).catch(landing);
+  else landing();
+})();
