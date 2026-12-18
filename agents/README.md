@@ -1,6 +1,8 @@
 # Agent packages
 
-The hosted monitor runs the following stages. Each stage has a separate entry point so a deployment can replace a connector or change a prompt independently.
+The [proposal prompt](propose.txt) asks for one product match and a supporting quote. The [review prompt](verify.txt) checks whether the source supports that match. The hosted monitor loads both prompts when model analysis is enabled.
+
+The following stages run in order. Keyword mode skips the two model calls.
 
 | Stage | Implementation | Contract |
 |---|---|---|
