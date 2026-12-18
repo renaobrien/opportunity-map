@@ -4140,6 +4140,97 @@ window.startMap = function (DATA, workspace) {
       if ($(id)) $(id).querySelector("details").open = true;
     });
   }
+  // Ask the map: answers come from the server, cite accepted matches, and never run in demos.
+  function drawAnswer(r) {
+    var num = {};
+    r.sources.forEach(function (m, i) {
+      num[m.id] = i + 1;
+    });
+    var cite = function (ids) {
+      return ids
+        .filter(function (id) {
+          return num[id];
+        })
+        .map(function (id) {
+          return (
+            '<a href="#ask-src-' +
+            num[id] +
+            '" class="cite">[' +
+            num[id] +
+            "]</a>"
+          );
+        })
+        .join("");
+    };
+    return (
+      (r.answer ? '<p class="ask-a">' + esc(r.answer) + "</p>" : "") +
+      (r.points.length
+        ? '<ul class="ask-p">' +
+          r.points
+            .map(function (p) {
+              return "<li>" + esc(p.text) + " " + cite(p.match_ids) + "</li>";
+            })
+            .join("") +
+          "</ul>"
+        : "") +
+      (r.note ? '<p class="ask-meta">' + esc(r.note) + "</p>" : "") +
+      '<p class="ask-meta">' +
+      (r.provider ? "Answered by " + esc(r.provider) + " from " : "Showing ") +
+      r.considered +
+      " of " +
+      r.accepted +
+      " accepted matches, chosen by " +
+      (r.mode === "meaning" ? "meaning" : "matching words") +
+      (r.provider ? ". Check the sources before acting." : ".") +
+      "</p>" +
+      (r.sources.length
+        ? "<h4>" +
+          (r.points.length ? "Sources" : "Most relevant matches") +
+          '</h4><ol class="ask-s">' +
+          r.sources
+            .map(function (m, i) {
+              return (
+                '<li id="ask-src-' +
+                (i + 1) +
+                '"><b>' +
+                (m.url
+                  ? '<a href="' +
+                    esc(m.url) +
+                    '" target="_blank" rel="noopener">' +
+                    esc(m.application) +
+                    "</a>"
+                  : esc(m.application)) +
+                "</b><span>" +
+                esc(m.product + " / " + m.capability) +
+                " · " +
+                esc(fmt(m.date)) +
+                " · " +
+                esc(m.source || "") +
+                "</span>" +
+                (m.quote ? "<q>" + esc(m.quote) + "</q>" : "") +
+                "</li>"
+              );
+            })
+            .join("") +
+          "</ol>"
+        : "")
+    );
+  }
+  if ($("ask") && workspace.ask) {
+    $("ask").hidden = false;
+    $("ask").onsubmit = async function (e) {
+      e.preventDefault();
+      var q = $("askQ").value.trim();
+      if (q.length < 3) return;
+      $("askBtn").disabled = true;
+      $("askOut").innerHTML = '<p class="ask-meta">Reading the evidence…</p>';
+      var r = await workspace.ask(q);
+      $("askBtn").disabled = false;
+      $("askOut").innerHTML = r.error
+        ? '<p class="ask-meta">' + esc(r.error) + "</p>"
+        : drawAnswer(r);
+    };
+  }
   DAYS.forEach(function (d, i) {
     var o = document.createElement("option");
     o.value = i;

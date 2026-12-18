@@ -1212,6 +1212,16 @@
       votes: state.votes,
       signals: state.signals,
       ticketTargets: readonly || demo ? [] : cloud?.ticketTargets || [],
+      ask:
+        cloud && !demo && !snapshot
+          ? async (question) => {
+              try {
+                return await api("ask", { question });
+              } catch (e) {
+                return { error: e.message };
+              }
+            }
+          : null,
       async createTicket(id, system) {
         try {
           const r = await api("ticket", { id, system });

@@ -19,6 +19,13 @@ import { facts, narrate, render, payload } from "../lib/digest.mjs";
 import { removals, additions, newCapabilities } from "../lib/suggest.mjs";
 import { buildCases, sample, metrics, runEval } from "../lib/evals.mjs";
 import {
+  keywordRank,
+  retrieve,
+  distinct,
+  askFacts,
+  answer as askAnswer,
+} from "../lib/ask.mjs";
+import {
   readTickets,
   createTicket,
   ticketContent,
@@ -789,6 +796,104 @@ test("ticket systems read issues and create them from accepted matches", async (
   assert.equal(posted.body.type, "opportunity");
   assert.equal(posted.body.match.quote, "Accounts stay open");
 });
+test("ask the map retrieves evidence and keeps only valid citations", async () => {
+  const m = (id, extra) => ({
+    id,
+    capId: "a",
+    product: "Access",
+    capability: "Temporary access",
+    status: "roadmap",
+    date: "2026-12-10",
+    ...extra,
+  });
+  const pool = [
+    m("1", {
+      application: "Expire contractor accounts",
+      quote: "Contractors keep logins",
+    }),
+    m("2", {
+      application: "Badge printing",
+      quote: "Visitors need badges",
+      date: "2026-12-12",
+    }),
+    m("3", {
+      application: "Contractor offboarding",
+      quote: "Offboarding is manual",
+      clusterId: "c",
+    }),
+    m("4", {
+      application: "Same event again",
+      quote: "Offboarding is manual",
+      clusterId: "c",
+    }),
+  ];
+  assert.equal(distinct(pool).length, 3);
+  assert.deepEqual(
+    keywordRank("Which contractors?", distinct(pool)).map((r) => r.m.id),
+    ["1", "3", "2"],
+  );
+  assert.equal(keywordRank("zzz", distinct(pool))[0].m.id, "2");
+  const vectors = async (kind, texts) =>
+    texts.map((t) =>
+      /badge/i.test(t) ? [1, 0] : kind === "query" ? [1, 0.1] : [0, 1],
+    );
+  const found = await retrieve("Who needs visitor passes?", pool, vectors, 2);
+  assert.equal(found.mode, "meaning");
+  assert.equal(found.evidence[0].id, "2");
+  const f = askFacts(
+    pool.map((x) => ({ ...x, review: "accepted" })),
+    [
+      {
+        id: "a",
+        product: "Access",
+        capability: "Temporary access",
+        status: "roadmap",
+        terms: "",
+      },
+    ],
+    Date.parse("2026-12-18T00:00:00Z"),
+  );
+  assert.deepEqual(f.capabilities[0].last_30_days, 3);
+  assert.equal(f.accepted_events, 3);
+  const e = { OPENAI_API_KEY: random(), OPENAI_MODEL: "test" };
+  const reply = (data) => async () => ({
+    output: [
+      { content: [{ type: "output_text", text: JSON.stringify(data) }] },
+    ],
+  });
+  const ok = await askAnswer(
+    "q",
+    pool,
+    f,
+    "openai",
+    e,
+    reply({
+      enough_evidence: true,
+      answer: "**Yes** see https://x.example",
+      points: [
+        { text: "Real", match_ids: ["1", "1", "nope"] },
+        { text: "Fake", match_ids: ["nope"] },
+      ],
+    }),
+  );
+  assert.equal(ok.answer, "Yes see");
+  assert.deepEqual(ok.points, [{ text: "Real", match_ids: ["1"] }]);
+  const none = await askAnswer(
+    "q",
+    pool,
+    f,
+    "openai",
+    e,
+    reply({
+      enough_evidence: false,
+      answer: "No evidence on pricing.",
+      points: [],
+    }),
+  );
+  assert.equal(none.answer, "No evidence on pricing.");
+  assert.equal(none.withheld, undefined);
+  assert.equal(await askAnswer("q", pool, f, "rules", e), null);
+});
 test("prompt evals score against review decisions without leaking them", async () => {
   const catalog = [
     {
@@ -1065,37 +1170,51 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
                 },
               ],
             }
-          : input.period
+          : input.question
             ? {
-                headline: "Access demand this week",
-                summary: "One accepted event.",
-                highlights: input.matches.map((m) => ({
-                  text: "Evidence for " + m.capability,
-                  match_ids: [m.id],
-                })),
+                enough_evidence: true,
+                answer:
+                  "Teams want contractor access to expire. https://evil.example",
+                points: [
+                  {
+                    text: "Contractors keep access",
+                    match_ids: /uncited/.test(input.question)
+                      ? ["bogus"]
+                      : [input.matches[0].id, "bogus"],
+                  },
+                ],
               }
-            : !input.source
-              ? { ok: true }
-              : input.proposals
-                ? {
-                    verdicts: input.proposals.map((p) => ({
-                      index: p.index,
-                      supported: true,
-                      strength: 3,
-                      reason: "Direct need",
-                    })),
-                  }
-                : {
-                    opportunities: [
-                      {
-                        capability_id: input.catalog[0].id,
-                        application: "Revoke contractor access",
-                        problem: "Access outlives contracts",
-                        buyer: "",
-                        quote: input.source.text.slice(0, 30),
-                      },
-                    ],
-                  };
+            : input.period
+              ? {
+                  headline: "Access demand this week",
+                  summary: "One accepted event.",
+                  highlights: input.matches.map((m) => ({
+                    text: "Evidence for " + m.capability,
+                    match_ids: [m.id],
+                  })),
+                }
+              : !input.source
+                ? { ok: true }
+                : input.proposals
+                  ? {
+                      verdicts: input.proposals.map((p) => ({
+                        index: p.index,
+                        supported: true,
+                        strength: 3,
+                        reason: "Direct need",
+                      })),
+                    }
+                  : {
+                      opportunities: [
+                        {
+                          capability_id: input.catalog[0].id,
+                          application: "Revoke contractor access",
+                          problem: "Access outlives contracts",
+                          buyer: "",
+                          quote: input.source.text.slice(0, 30),
+                        },
+                      ],
+                    };
       return Response.json({
         output: [
           { content: [{ type: "output_text", text: JSON.stringify(reply) }] },
@@ -1409,6 +1528,37 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
     await req("digest", { generate: true, deliver: true })
   ).json();
   assert.match(sent.message, /Delivery failed/);
+  // Ask the map: every role may ask; citations are checked against the supplied evidence.
+  assert.equal(
+    (await req("ask", { question: "?" }, env.VIEWER_TOKEN)).status,
+    400,
+  );
+  const asked = await (
+    await req(
+      "ask",
+      { question: "Who wants contractor access to expire?" },
+      env.VIEWER_TOKEN,
+    )
+  ).json();
+  assert.equal(asked.enough_evidence, true, JSON.stringify(asked));
+  assert.equal(asked.answer, "Teams want contractor access to expire.");
+  assert.equal(asked.points[0].match_ids.length, 1);
+  assert.deepEqual(
+    asked.sources.map((x) => x.id),
+    asked.points[0].match_ids,
+  );
+  assert(asked.considered >= 1 && asked.accepted >= asked.considered);
+  const uncited = await (
+    await req("ask", { question: "uncited question about access" })
+  ).json();
+  assert.equal(uncited.withheld, true);
+  assert.deepEqual(uncited.points, []);
+  assert(uncited.sources.length >= 1);
+  const askedMcp = JSON.parse(
+    (await call("ask_map", { question: "Who wants contractor access?" }))
+      .content[0].text,
+  );
+  assert.equal(askedMcp.points.length, 1);
   // Catalog suggestions: accept a model match the phrases missed, add unmatched themes.
   assert.equal(
     (await req("review", { id: fresh.id, status: "accepted" })).status,

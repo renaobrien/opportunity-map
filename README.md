@@ -59,6 +59,10 @@ Each story can produce up to three proposals, each tied to a catalog capability 
 
 Test and save sends a small model request. Choose the proposer and reviewer, then save the settings. You can use different providers or call the same model twice. **Both providers, and the embedding provider if the prefilter is on, receive source excerpts and product information.** Connect only content you are authorized to process with them. Model calls can incur charges. Each scan attempts up to five new stories by default, with up to two calls per story. Set `MAX_MODEL_STORIES` on the host to adjust the cap.
 
+## Ask the map
+
+The overview has an Ask the map box for any signed-in role. Ask about accepted evidence, such as "Which buyers want temporary access, and why?". The service picks up to 25 relevant accepted matches, by meaning when the semantic prefilter is on and by matching words otherwise, one per event. The proposer model answers only from those matches and from computed counts, and each point must cite matches. Citations that were not supplied are dropped, and an answer that claims support but cites nothing valid is withheld. The cited matches are listed with their quotes and source links. With keyword matching only, the most relevant matches are listed without a written answer. Each question is one model call. Agents can ask through the `ask_map` MCP tool.
+
 ## Suggestions
 
 Workspace → Suggestions turns your reviews into catalog and source edits for an admin to approve:
@@ -84,7 +88,7 @@ Workspace → Evaluate prompts scores the proposer and reviewer against your tea
 
 ## Connect agents over MCP
 
-The deployed service exposes a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp`. Agents authenticate with a role token as a bearer token. Viewers can list capabilities, rank them by recent mentions, search opportunities, read evidence and read the weekly digest. Editors can also review matches, submit signals and create issues in connected ticket systems. Admins can also start scans. Browser requests and session cookies are refused on this route.
+The deployed service exposes a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp`. Agents authenticate with a role token as a bearer token. Viewers can list capabilities, rank them by recent mentions, search opportunities, read evidence, read the weekly digest and ask questions about accepted evidence. Editors can also review matches, submit signals and create issues in connected ticket systems. Admins can also start scans. Browser requests and session cookies are refused on this route.
 
 Claude Code:
 

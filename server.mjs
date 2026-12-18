@@ -290,6 +290,7 @@ export async function createApp(db, env, deps = {}) {
         return send({ error: "JSON POST required." }, 405);
       if (
         role !== "admin" &&
+        path !== "/api/ask" &&
         !(
           role === "editor" &&
           ["/api/signal", "/api/vote", "/api/review", "/api/ticket"].includes(
@@ -496,6 +497,7 @@ export async function createApp(db, env, deps = {}) {
           await store.review(b.ids ?? id, b.status, b.note || "", role),
         );
       }
+      if (path === "/api/ask") return send(await store.ask(b.question, role));
       if (path === "/api/ticket") {
         const t = await store.ticket(id, b.system, role);
         return send({

@@ -2493,3 +2493,74 @@ button.u:hover {
 .ticket .sent {
   font-family: var(--mono);
 }
+/* Ask the map */
+.ask {
+  margin-bottom: 16px;
+}
+.ask label h3 {
+  margin-bottom: 8px;
+}
+.ask-row {
+  display: flex;
+  gap: 8px;
+}
+.ask-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--hero-line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--hero-ink);
+  font: 15px var(--sans);
+}
+.ask-a {
+  margin: 14px 0 6px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.ask-p {
+  margin: 6px 0;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+.ask .cite {
+  margin-left: 2px;
+  font: 12px var(--mono);
+  text-decoration: none;
+  color: var(--accent);
+}
+.ask-meta {
+  margin: 8px 0;
+  color: var(--hero-muted);
+  font-size: 12.5px;
+}
+.ask h4 {
+  margin: 14px 0 6px;
+  font: 500 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--hero-muted);
+}
+.ask-s {
+  margin: 0;
+  padding-left: 22px;
+  font-size: 13.5px;
+}
+.ask-s li {
+  margin-bottom: 10px;
+}
+.ask-s span {
+  display: block;
+  color: var(--hero-muted);
+  font-size: 12.5px;
+}
+.ask-s q {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+}
+.ask-s li:target {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
