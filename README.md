@@ -48,9 +48,15 @@ Each story can produce up to three proposals, each tied to a catalog capability 
 
 Test and save sends a small model request. Choose the proposer and reviewer, then save the settings. You can use different providers or call the same model twice. **Both providers, and the embedding provider if the prefilter is on, receive source excerpts and product information.** Connect only content you are authorized to process with them. Model calls can incur charges. Each scan attempts up to five new stories by default, with up to two calls per story. Set `MAX_MODEL_STORIES` on the host to adjust the cap.
 
+## Weekly digest
+
+Workspace → Weekly digest summarizes the past seven days: accepted events and total reports, top and rising capabilities against the prior week, demand for capabilities on the roadmap or not yet built, the strongest evidence and the highest-scored matches awaiting review. Every number is computed from the workspace. When a proposer model is selected, it also writes a headline, a short summary and up to five highlights. Each highlight must cite matches from the supplied evidence; highlights without a valid citation are dropped, and links and formatting are stripped from the model's text.
+
+Everyone can read the latest digest in the workspace or through the `get_digest` MCP tool. Admins choose the weekday (UTC) and can generate one at any time. The digest runs after the daily scan hour on that day, whether or not daily scans are enabled. Optionally add a webhook URL to deliver it: Slack incoming webhooks and Discord webhooks are formatted for those apps, and any other HTTPS endpoint receives the text plus the structured digest as JSON. The URL is encrypted with the other settings and only its host is shown. Delivery sends source excerpts to that destination, and private network addresses are refused.
+
 ## Connect agents over MCP
 
-The deployed service exposes a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp`. Agents authenticate with a role token as a bearer token. Viewers can list capabilities, rank them by recent mentions, search opportunities and read evidence. Editors can also review matches and submit signals. Admins can also start scans. Browser requests and session cookies are refused on this route.
+The deployed service exposes a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp`. Agents authenticate with a role token as a bearer token. Viewers can list capabilities, rank them by recent mentions, search opportunities, read evidence and read the weekly digest. Editors can also review matches and submit signals. Admins can also start scans. Browser requests and session cookies are refused on this route.
 
 Claude Code:
 

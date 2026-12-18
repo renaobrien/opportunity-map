@@ -9,6 +9,7 @@ import { match, seal, unseal } from "../lib/monitor.mjs";
 import { propose, generate } from "../lib/agents.mjs";
 import { embed, rank, cosine } from "../lib/embed.mjs";
 import { assign, canonicalURL } from "../lib/cluster.mjs";
+import { facts, narrate, render, payload } from "../lib/digest.mjs";
 const cap = {
   id: "cap-1",
   product: "Access",
@@ -280,6 +281,96 @@ test("clustering groups reports of the same event", async () => {
   );
   assert.equal(byMeaning[0].cluster, "a");
 });
+test("weekly digest numbers, citations and formats", async () => {
+  const now = Date.parse("2026-12-18T12:00:00Z");
+  const catalog = [
+    { id: "a", product: "P", capability: "Access", status: "roadmap" },
+    { id: "b", product: "P", capability: "Billing", status: "covered" },
+  ];
+  const m = (id, capId, date, extra = {}) => ({
+    id,
+    capId,
+    storyId: id,
+    product: "P",
+    capability: capId === "a" ? "Access" : "Billing",
+    status: capId === "a" ? "roadmap" : "covered",
+    application: "App " + id,
+    source: "RSS or Atom",
+    url: "https://example.org/" + id,
+    date,
+    review: "accepted",
+    ...extra,
+  });
+  const f = facts(
+    [
+      m("m1", "a", "2026-12-17", { score: 5, also: [{}, {}] }),
+      m("m2", "a", "2026-12-16", { clusterId: "m1" }),
+      m("m3", "a", "2026-12-15", { score: 2 }),
+      m("m4", "b", "2026-12-05"),
+      m("m5", "b", "2026-12-17", { review: "pending", score: 4 }),
+      m("m6", "b", "2026-12-17", { review: "dismissed" }),
+    ],
+    catalog,
+    12,
+    now,
+  );
+  assert.deepEqual(f.counts, {
+    stories_collected: 12,
+    accepted_events: 2,
+    reports: 4,
+    awaiting_review: 1,
+  });
+  assert.deepEqual(
+    f.top.map((r) => [r.id, r.mentions, r.previous_period]),
+    [["a", 2, 0]],
+  );
+  assert.deepEqual(
+    f.unbuilt.map((r) => r.id),
+    ["a"],
+  );
+  assert.equal(f.strongest[0].id, "m1");
+  assert.equal(f.waiting[0].id, "m5");
+  const e = { OPENAI_API_KEY: random(), OPENAI_MODEL: "test" };
+  const n = await narrate(f, "openai", e, async () => ({
+    output: [
+      {
+        content: [
+          {
+            type: "output_text",
+            text: JSON.stringify({
+              headline: "Access demand **rises**",
+              summary: "Three events. See https://evil.example now.",
+              highlights: [
+                { text: "Access is rising.", match_ids: ["m1", "nope"] },
+                { text: "Invented claim.", match_ids: ["nope"] },
+              ],
+            }),
+          },
+        ],
+      },
+    ],
+  }));
+  assert.equal(n.headline, "Access demand rises");
+  assert(!n.summary.includes("evil.example"));
+  assert.deepEqual(n.highlights, [
+    { text: "Access is rising.", match_ids: ["m1"] },
+  ]);
+  assert.equal(await narrate(f, "rules", e), null);
+  const d = { id: "2026-12-18", facts: f, narrative: n };
+  const text = render(d);
+  assert(
+    text.includes("Access is rising. (<https://example.org/m1|RSS or Atom>)"),
+  );
+  assert(text.includes("P / Access: 2 (+2 vs prior week) · on roadmap"));
+  assert.deepEqual(
+    Object.keys(payload("https://hooks.slack.com/services/x", d)),
+    ["text"],
+  );
+  const discord = payload("https://discord.com/api/webhooks/x", d).content;
+  assert(discord.includes("[RSS or Atom](<https://example.org/m1>)"));
+  assert(discord.startsWith("**Access demand rises**"));
+  assert(payload("https://example.org/hook", d).digest);
+});
 test("connector payloads normalize to text and source links", async () => {
   const token = random();
   assert.equal(
@@ -404,28 +495,37 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
     if (url === "https://api.openai.com/v1/responses") {
       calls.model++;
       const input = JSON.parse(body.input[0].content);
-      const reply = !input.source
-        ? { ok: true }
-        : input.proposals
-          ? {
-              verdicts: input.proposals.map((p) => ({
-                index: p.index,
-                supported: true,
-                strength: 3,
-                reason: "Direct need",
-              })),
-            }
-          : {
-              opportunities: [
-                {
-                  capability_id: input.catalog[0].id,
-                  application: "Revoke contractor access",
-                  problem: "Access outlives contracts",
-                  buyer: "",
-                  quote: input.source.text.slice(0, 30),
-                },
-              ],
-            };
+      const reply = input.period
+        ? {
+            headline: "Access demand this week",
+            summary: "One accepted event.",
+            highlights: input.matches.map((m) => ({
+              text: "Evidence for " + m.capability,
+              match_ids: [m.id],
+            })),
+          }
+        : !input.source
+          ? { ok: true }
+          : input.proposals
+            ? {
+                verdicts: input.proposals.map((p) => ({
+                  index: p.index,
+                  supported: true,
+                  strength: 3,
+                  reason: "Direct need",
+                })),
+              }
+            : {
+                opportunities: [
+                  {
+                    capability_id: input.catalog[0].id,
+                    application: "Revoke contractor access",
+                    problem: "Access outlives contracts",
+                    buyer: "",
+                    quote: input.source.text.slice(0, 30),
+                  },
+                ],
+              };
       return Response.json({
         output: [
           { content: [{ type: "output_text", text: JSON.stringify(reply) }] },
@@ -607,6 +707,56 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
     (m) => m.url === "https://example.org/contractors",
   );
   assert.equal(merged.also.length, 1);
+  // Weekly digest: generate, view over MCP, failed delivery to a private address, schedule.
+  const viewerDigest = await (
+    await req("digest", { generate: true }, env.VIEWER_TOKEN)
+  ).status;
+  assert.equal(viewerDigest, 403);
+  const made = await (await req("digest", { generate: true })).json();
+  assert.equal(
+    made.digest.facts.counts.accepted_events,
+    1,
+    JSON.stringify(made),
+  );
+  assert.equal(made.digest.narrative.headline, "Access demand this week");
+  assert.equal(
+    (await (await req("workspace", null, env.VIEWER_TOKEN)).json()).digest.id,
+    made.digest.id,
+  );
+  const viaMcp = await call("get_digest");
+  assert(
+    JSON.parse(viaMcp.content[0].text).text.includes("Access demand this week"),
+  );
+  assert.equal((await req("digest", { enabled: true, day: 9 })).status, 400);
+  assert.equal(
+    (
+      await req("digest", {
+        enabled: true,
+        day: 5,
+        webhook: "https://127.0.0.1/hook",
+      })
+    ).status,
+    200,
+  );
+  const settings = (await (await req("workspace")).json()).digestSettings;
+  assert.deepEqual(settings, {
+    enabled: true,
+    day: 5,
+    webhookHost: "127.0.0.1",
+  });
+  assert(
+    !JSON.stringify(await (await req("workspace")).json()).includes("/hook"),
+  );
+  const sent = await (
+    await req("digest", { generate: true, deliver: true })
+  ).json();
+  assert.match(sent.message, /Delivery failed/);
+  await store.tick(new Date("2026-12-18T13:00:00Z"));
+  await store.tick(new Date("2026-12-18T14:00:00Z"));
+  assert.equal(
+    (await store.all("jobs")).filter((j) => j.id.startsWith("digest:")).length,
+    1,
+  );
   assert.equal(
     (await store.all("matches")).filter((r) =>
       r.payload.includes("contractors/?utm"),

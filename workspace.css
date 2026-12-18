@@ -720,3 +720,23 @@ dialog .guide p {
 .candidate .also p {
   margin: 4px 0;
 }
+.digest h3 {
+  margin: 0 0 4px;
+}
+.digest h4 {
+  margin: 18px 0 6px;
+  font-size: 14px;
+}
+.digest ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.digest li {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.digest .digest-meta,
+.digest .cites {
+  font-size: 12px;
+  color: var(--muted);
+}

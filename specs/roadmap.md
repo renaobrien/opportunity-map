@@ -1,6 +1,6 @@
 # Opportunity Map roadmap spec
 
-Status: Phase 1 shipped. Phase 2 in progress: semantic prefilter and story clustering shipped. Phase 3 is a proposal.
+Status: Phase 1 shipped. Phase 2 in progress: semantic prefilter, story clustering and weekly digest shipped. Phase 3 is a proposal.
 
 ## Goals
 
@@ -93,7 +93,7 @@ Status: Phase 1 shipped. Phase 2 in progress: semantic prefilter and story clust
 - **Semantic prefilter (shipped).** OpenAI, Ollama or Voyage embeddings rank new stories by their closest capability. Keyword hits and stories above `PREFILTER_MIN_SIMILARITY` (default 0.25) pass, highest first, until `MAX_MODEL_STORIES`. Each story gets its `PREFILTER_TOP_K` (default 8) closest capabilities plus keyword hits. Vectors are cached in a `vectors` table keyed by provider, model, kind and text. Embedding failures fall back to arrival order and are logged. Matches store `similarity`.
 - **Cost controls.** Prompt caching for the system prompt and catalog. Batch APIs for scheduled scans.
 - **Story clustering (shipped).** New stories join a cluster from the last seven days on canonical URL, title overlap (`CLUSTER_TITLE_OVERLAP`, 0.6) or embedding similarity (`CLUSTER_SIMILARITY`, 0.9, prefilter on only). Clusters never change once assigned. A report whose cluster already has a match for the same capability is appended to that match's `also` list. In model mode, one story per cluster reaches the models and the rest attach after it. The map and `top_capabilities` count each event once per capability; `top_capabilities` also returns total `reports`. Existing data is backfilled with one cluster per story.
-- **Weekly digest agent.** A cited summary of rising capabilities and the strongest new evidence, delivered through an opt-in outbound webhook.
+- **Weekly digest agent (shipped).** Code computes counts, top, rising and not-yet-built capabilities, the strongest evidence and top pending matches for the past seven days. The proposer model, if any, writes a headline, summary and up to five highlights under a JSON schema; highlights must cite supplied match IDs or are dropped, and links and markdown are stripped. Digests are stored per week-ending date, shown in the workspace to every role, exposed through `get_digest` over MCP, and optionally posted to a Slack, Discord or generic HTTPS webhook pinned to a public IP. The scheduler runs it once on the chosen UTC weekday after the scan hour.
 - **Catalog suggestions.** Propose new terms from missed and dismissed stories, and new capabilities from recurring unmatched themes. An admin approves each.
 - **Source discovery.** Suggest feeds and queries based on accepted evidence.
 - **Prompt evals.** A fixed set built from reviewed matches, run when a prompt or model changes.

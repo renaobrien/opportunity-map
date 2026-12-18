@@ -220,8 +220,20 @@ export async function createApp(db, env) {
           const { title, url, source, id } = JSON.parse(r.payload);
           return { title, url, source, id };
         });
+        const digestSettings = await store.digestOptions();
         return send({
           role,
+          digest: await store.latestDigest(),
+          digestSettings:
+            role === "admin"
+              ? {
+                  enabled: digestSettings.enabled,
+                  day: digestSettings.day,
+                  webhookHost: digestSettings.webhook
+                    ? new URL(digestSettings.webhook).hostname
+                    : "",
+                }
+              : null,
           options,
           catalog: await store.catalog(),
           matches,
@@ -374,6 +386,37 @@ export async function createApp(db, env) {
         return send({ message });
       }
       if (path === "/api/run") return send(await store.run());
+      if (path === "/api/digest") {
+        if (b.generate) {
+          const d = await store.digest({ deliver: b.deliver === true });
+          return send({
+            digest: d,
+            message:
+              d.delivered === false
+                ? "Digest saved. Delivery failed; check News inbox & activity."
+                : d.delivered
+                  ? "Digest saved and delivered."
+                  : "Digest saved.",
+          });
+        }
+        const d = await store.digestOptions();
+        assert(
+          Number.isInteger(b.day) && b.day >= 0 && b.day <= 6,
+          "Choose a weekday.",
+        );
+        if (b.removeWebhook) d.webhook = "";
+        else if (typeof b.webhook === "string" && b.webhook.trim()) {
+          const url = clean(b.webhook, 500);
+          assert(
+            /^https:\/\/[a-z0-9.-]+(\/|$)/i.test(url),
+            "Use an HTTPS webhook URL.",
+          );
+          d.webhook = url;
+        }
+        Object.assign(d, { enabled: !!b.enabled, day: b.day });
+        await store.put("digest", d);
+        return send({ ok: true });
+      }
       if (path === "/api/review") {
         await store.review(id, b.status, b.note || "", role);
         return send({ ok: true });

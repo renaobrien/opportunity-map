@@ -530,8 +530,8 @@
     modal(
       "Workspace",
       `<div class="guide"><p>Signed in as ${esc(cloud.role)} · ${cloud.options.enabled ? "Daily scan at " + String(cloud.options.hour).padStart(2, "0") + ":00 UTC" : "Schedule off"}</p>
-      ${a ? `<div class="menu">${button("identity", "01 &nbsp; Branding")}${button("catalog", "02 &nbsp; Product catalog · " + cloud.catalog.length)}${button("sourcesMenu", "03 &nbsp; News &amp; sources · " + connected)}${button("agents", "04 &nbsp; Models &amp; schedule")}${button("scan", "Run a scan →", true)}</div>` : ""}
-      ${button("review", "Review matches · " + pending().length)}${button("log", "News inbox &amp; activity")}
+      ${a ? `<div class="menu">${button("identity", "01 &nbsp; Branding")}${button("catalog", "02 &nbsp; Product catalog · " + cloud.catalog.length)}${button("sourcesMenu", "03 &nbsp; News &amp; sources · " + connected)}${button("agents", "04 &nbsp; Models &amp; schedule")}${button("digestSetup", "05 &nbsp; Weekly digest")}${button("scan", "Run a scan →", true)}</div>` : ""}
+      ${button("review", "Review matches · " + pending().length)}${button("log", "News inbox &amp; activity")}${button("digestView", "Weekly digest")}
       <p id="message" role="status"></p><div class="buttons">${button("help", "Guide")}${button("logout", "Sign out")}${button("done", "View map")}</div></div>`,
     );
     bind("identity", identity);
@@ -539,6 +539,8 @@
     bind("sourcesMenu", () => connectors(false));
     bind("agents", () => connectors(true));
     bind("review", review);
+    bind("digestView", () => digestPanel(false));
+    bind("digestSetup", () => digestPanel(true));
     bind("help", guide);
     bind("log", historyPanel);
     bind("logout", async () => {
@@ -738,6 +740,108 @@
             review,
           ),
         ),
+      ),
+    );
+  }
+  function digestView(d) {
+    if (!d)
+      return "<p>No digest yet. An admin can generate one under Workspace → Weekly digest.</p>";
+    const f = d.facts,
+      n = d.narrative,
+      evidence = new Map([...f.strongest, ...f.waiting].map((m) => [m.id, m]));
+    const link = (m) =>
+      m.url
+        ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.source || "Source")}</a>`
+        : esc(m.source || "");
+    const avail = {
+      covered: "exists",
+      roadmap: "on roadmap",
+      gap: "not built",
+    };
+    const change = (r) => {
+      const v = r.mentions - r.previous_period;
+      return (v > 0 ? "+" : "") + v + " vs prior week";
+    };
+    return `<article class="digest">
+      <h3>${esc(n?.headline || "Week ending " + f.period.end)}</h3>
+      <p class="digest-meta">${esc(f.period.start)} to ${esc(f.period.end)} · ${f.counts.accepted_events} accepted ${f.counts.accepted_events === 1 ? "event" : "events"} from ${f.counts.reports} ${f.counts.reports === 1 ? "report" : "reports"} · ${f.counts.stories_collected} ${f.counts.stories_collected === 1 ? "story" : "stories"} collected · ${f.counts.awaiting_review} awaiting review</p>
+      ${n?.summary ? `<p>${esc(n.summary)}</p>` : ""}
+      ${
+        n?.highlights?.length
+          ? `<h4>Highlights</h4><ul>${n.highlights
+              .map(
+                (h) =>
+                  `<li>${esc(h.text)} <span class="cites">${h.match_ids
+                    .map((id) => evidence.get(id))
+                    .filter(Boolean)
+                    .map(link)
+                    .join(", ")}</span></li>`,
+              )
+              .join("")}</ul>`
+          : ""
+      }
+      ${f.top.length ? `<h4>Top capabilities</h4><ul>${f.top.map((r) => `<li>${esc(r.product)} / ${esc(r.capability)}: ${r.mentions} · ${change(r)} · ${avail[r.availability] || esc(r.availability)}</li>`).join("")}</ul>` : ""}
+      ${f.strongest.length ? `<h4>Strongest evidence</h4><ul>${f.strongest.map((m) => `<li>${esc(m.application)} · ${esc(m.product)} / ${esc(m.capability)}${m.score ? " · strength " + m.score + "/5" : ""} · ${link(m)}</li>`).join("")}</ul>` : ""}
+      ${f.counts.accepted_events ? "" : "<p>No accepted matches this week.</p>"}
+      ${n ? `<p class="digest-meta">Summary written by ${esc(n.provider)}. Numbers are computed from the workspace. Follow the sources before acting.</p>` : ""}
+    </article>`;
+  }
+  function digestPanel(setup) {
+    const s = cloud.digestSettings;
+    const days = [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ];
+    panel(
+      "Weekly digest",
+      (setup && s
+        ? `<p>Summarizes the past seven days: top and rising capabilities, demand for things on the roadmap or not yet built, and the strongest evidence. With a model connected, it adds a written summary that cites its matches. Runs after the daily scan hour on the chosen day.</p>
+      <form id="digestForm" class="stack-form">
+      <label class="schedule"><input type="checkbox" name="enabled" ${s.enabled ? "checked" : ""}> Send a weekly digest</label>
+      <label>Day (UTC)<select name="day">${days.map((d, i) => `<option value="${i}" ${i === s.day ? "selected" : ""}>${d}</option>`).join("")}</select></label>
+      <label>Webhook URL (optional)<input name="webhook" type="password" autocomplete="off" placeholder="${s.webhookHost ? "Saved for " + esc(s.webhookHost) + ". Leave blank to keep." : "https://hooks.slack.com/services/…"}"><small>Slack incoming webhooks and Discord webhooks are formatted for those apps. Other HTTPS endpoints receive the text and the structured digest as JSON. The digest includes source excerpts.</small></label>
+      <button class="btn primary">Save digest settings</button></form>
+      <div class="buttons">${button("digestNow", "Generate now")}${s.webhookHost ? button("digestSend", "Generate and send") + button("digestUnhook", "Remove webhook") : ""}</div>`
+        : "") + digestView(cloud.digest),
+    );
+    if (!(setup && s)) return;
+    const f = $("digestForm");
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      act(
+        () =>
+          api("digest", {
+            enabled: f.elements.enabled.checked,
+            day: +f.elements.day.value,
+            webhook: f.elements.webhook.value.trim(),
+          }),
+        () => digestPanel(true),
+      );
+    };
+    const generate = (deliver) =>
+      act(
+        () => api("digest", { generate: true, deliver }),
+        (r) => {
+          digestPanel(true);
+          $("message").textContent = r.message;
+        },
+      );
+    bind("digestNow", () => generate(false));
+    bind("digestSend", () => generate(true));
+    bind("digestUnhook", () =>
+      act(
+        () =>
+          api("digest", {
+            removeWebhook: true,
+            enabled: s.enabled,
+            day: s.day,
+          }),
+        () => digestPanel(true),
       ),
     );
   }
