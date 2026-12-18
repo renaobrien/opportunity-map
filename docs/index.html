@@ -6,7 +6,9 @@
   <meta name="referrer" content="no-referrer">
   <title>Opportunity Map</title>
   <link rel="icon" href="data:,">
-  <style>:root {
+  <style>/* Dashboard colors, chart scales and responsive layouts for the map and detail views.
+   The workspace supplies the brand color for both themes. */
+:root {
   --bg: #ffffff;
   --surface: #f4f4f4;
   --surface-2: #ececec;
@@ -2399,7 +2401,8 @@ button.u:hover {
   }
 }
 </style>
-  <style>:root {
+  <style>/* Branding, onboarding and workspace dialogs. These rules load after the dashboard styles. */
+:root {
   --brand: #c63d21;
   --night: #ff957e;
   --contrast: white;
@@ -3092,8 +3095,10 @@ dialog .guide p {
 </head>
 <body>
 <noscript>Enable JavaScript to set up your map.</noscript>
+<!-- The setup screen and workspace share one settings dialog. -->
 <div id="setup"></div>
 <dialog id="settings" aria-labelledby="dialogTitle"></dialog>
+<!-- The dashboard opens after sign-in, demo selection or snapshot loading. -->
 <div id="app" hidden>
 <div class="hero">
   <div class="wrap">
@@ -3162,7 +3167,8 @@ dialog .guide p {
 
 </div>
 <!-- packaged snapshot -->
-<script>// Defaults for new workspaces. Leave logo empty to use the built-in map mark.
+<script>// Public branding defaults. Use a data URI for the logo or leave it empty for the map mark.
+// The repository URL also determines the target of the Deploy your map button.
 window.mapConfig = {
   repository: "https://github.com/renaobrien/opportunity-map",
   title: "Opportunity Map",
@@ -3171,7 +3177,9 @@ window.mapConfig = {
   accent: "#C63D21",
 };
 </script>
-<script>window.startMap = function (DATA, workspace) {
+<script>// Render rankings, source evidence and filtered exports from a normalized map.
+// The workspace supplies the data and handles votes and saved signals.
+window.startMap = function (DATA, workspace) {
   "use strict";
 
   var DAYS = (DATA.days || []).slice().sort(function (a, b) {
@@ -7104,7 +7112,9 @@ window.mapConfig = {
   render();
 };
 </script>
-<script>(() => {
+<script>// Public demos keep examples in memory. Signed-in workspaces load their catalog and matches
+// from the hosted API. A packaged snapshot opens in read-only mode.
+(() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
   const config = window.mapConfig;
