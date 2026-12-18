@@ -48,6 +48,16 @@ Each deployment hosts one organization. Admins configure the workspace and run s
 
 PostgreSQL stores the catalog, collected text, proposed matches, votes, signals and run history. Connector settings are encrypted with AES-256-GCM under `APP_SECRET`. Keep this secret with your protected database backup. Replacing it without migrating the settings makes them unreadable. Do not put private content in this public repository. Browser sessions use secure, HTTP-only cookies with an eight-hour lifetime. The API exposes up to 500 recent active matches and 100 recent inbox items. No automatic retention policy deletes historical records.
 
+## Repository guide
+
+| Folder | Contents |
+|---|---|
+| [agents](agents/) | Proposal and review prompts, plus instructions for external agents |
+| [docs](docs/) | The standalone demo served by GitHub Pages |
+| [lib](lib/) | News connectors, model providers, matching and scheduled scans |
+| [scripts](scripts/) | The demo and snapshot builder and the agent command-line client |
+| [tests](tests/) | Database, access control, connector and model tests |
+
 ## Development and updates
 
 Node 24.10 or later. Run `npm ci`, `npm test` and `npm run build`. Tests run with an isolated PostgreSQL engine and simulated provider responses. The build produces the standalone demo at `dist/opportunity-map.html`. Copy that file to `docs/index.html` when updating the Pages demo. The hosted service reads the editable HTML, JS and CSS directly.
