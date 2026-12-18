@@ -14,6 +14,7 @@ import {
   assert,
 } from "./lib/connectors.mjs";
 import { generate } from "./lib/agents.mjs";
+// Serve only the browser assets listed here. Configuration secrets and agent code stay on the server.
 const files = {
   "index.html": "text/html",
   "map.css": "text/css",
@@ -34,6 +35,7 @@ const clean = (s, max = 180) => {
 };
 const equal = (a, b) =>
   timingSafeEqual(Buffer.from(hash(a)), Buffer.from(hash(b)));
+// The HTTP API and scheduler share one database. Role checks run before private workspace actions.
 export async function createApp(db, env) {
   assert(
     env.APP_SECRET?.length >= 32 && env.ADMIN_TOKEN?.length >= 24,
