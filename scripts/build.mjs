@@ -1,3 +1,4 @@
+// With no input, build the public demo. An explicit export produces a separate private snapshot.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 const read = (file) => readFileSync(file, "utf8");
 let page = read("index.html");

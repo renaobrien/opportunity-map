@@ -1,4 +1,5 @@
-// Optional client for an external scheduler. The hosted app also has a built-in scheduler.
+// Use "submit" to read a JSON array from stdin or "scan" to request a run on the hosted service.
+// The editor role can submit signals. Starting a scan requires an admin token.
 const { MAP_URL, MAP_TOKEN } = process.env;
 if (!MAP_URL || !MAP_TOKEN || new URL(MAP_URL).protocol !== "https:")
   throw Error(
