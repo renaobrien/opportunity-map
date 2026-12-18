@@ -1,6 +1,6 @@
 # Opportunity Map roadmap spec
 
-Status: Phase 1 shipped. Phase 2 shipped except cost controls: semantic prefilter, story clustering, weekly digest, catalog suggestions, source discovery and prompt evals. Phase 3 in progress: review queue speed shipped.
+Status: Phase 1 shipped. Phase 2 shipped except cost controls: semantic prefilter, story clustering, weekly digest, catalog suggestions, source discovery and prompt evals. Phase 3 in progress: review queue speed and velocity view shipped.
 
 ## Goals
 
@@ -101,7 +101,7 @@ Status: Phase 1 shipped. Phase 2 shipped except cost controls: semantic prefilte
 ## Phase 3: UI and platform
 
 - **Review queue speed (shipped).** Keys while the queue is open: j/k or arrows move, a accept, d dismiss, x select, n note, e source excerpt, o open source; ignored while typing, Escape leaves a field. Decisions update the queue in place and keep the position, without reloading the workspace. Bulk accept or dismiss with one shared note through `/api/review` `ids` (1 to 100, all must exist before anything changes, one activity entry). Catalog phrases and stored hits are highlighted in the quote and in a 700-character source excerpt centered on the first matched phrase, sent only for pending matches.
-- **Velocity view.** Week-over-week change per capability. "Worth a look" sorts by momentum.
+- **Velocity view (shipped).** Computed in the map from each capability's mention dates, one per event: weekly counts for the eight weeks ending today (live workspace) or the snapshot's as-of date. Momentum is the last 7 days minus the prior 7, ties broken by this week's count then total. The priority map can rank by mentions or momentum and shows a sparkline and the change per row; the capability drawer shows the eight-week chart and mentions newest first. "Worth a look" leads with up to three rising capabilities, then today's opportunities fill the rest. The demo spreads its sample dates over three weeks.
 - **Ask the map.** Natural-language questions over accepted evidence, answered with citations.
 - **Named reviewers.** Named editor tokens so votes and review notes have an author.
 - **Multiple configurations per connector** and a higher saved-signal limit.

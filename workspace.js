@@ -32,6 +32,10 @@
   const today = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 10);
+  const daysAgo = (n) =>
+    new Date(Date.parse(today + "T00:00:00Z") - n * 864e5)
+      .toISOString()
+      .slice(0, 10);
   const mark =
     '<svg aria-hidden="true" viewBox="0 0 36 36" width="32" height="32"><path fill="currentColor" d="M1 30V17h8v13zm12 0V10h8v20zm12 0V3h8v27z"/><path fill="var(--accent)" d="M1 5h8v8H1z"/></svg>';
   function brand() {
@@ -211,7 +215,8 @@
         application,
         problem,
         buyer,
-        date: today,
+        // Spread over three weeks so the demo shows rising and falling capabilities.
+        date: daysAgo([0, 9, 2, 1, 15, 3, 8, 5][i % 8]),
         url: "",
         source: [
           "Security bulletin",
@@ -340,6 +345,7 @@
     if (!days.size) days.set(today, { date: today, items: [], sources: [] });
     return {
       manual: true,
+      anchor: today,
       days: [...days.values()],
       catalog: {
         capabilities: [...caps.values()],
