@@ -1,6 +1,6 @@
 # Opportunity Map roadmap spec
 
-Status: Phase 1 shipped. Phase 2 in progress: semantic prefilter, story clustering and weekly digest shipped. Phase 3 is a proposal.
+Status: Phase 1 shipped. Phase 2 in progress: semantic prefilter, story clustering, weekly digest and catalog suggestions shipped. Phase 3 is a proposal.
 
 ## Goals
 
@@ -94,7 +94,7 @@ Status: Phase 1 shipped. Phase 2 in progress: semantic prefilter, story clusteri
 - **Cost controls.** Prompt caching for the system prompt and catalog. Batch APIs for scheduled scans.
 - **Story clustering (shipped).** New stories join a cluster from the last seven days on canonical URL, title overlap (`CLUSTER_TITLE_OVERLAP`, 0.6) or embedding similarity (`CLUSTER_SIMILARITY`, 0.9, prefilter on only). Clusters never change once assigned. A report whose cluster already has a match for the same capability is appended to that match's `also` list. In model mode, one story per cluster reaches the models and the rest attach after it. The map and `top_capabilities` count each event once per capability; `top_capabilities` also returns total `reports`. Existing data is backfilled with one cluster per story.
 - **Weekly digest agent (shipped).** Code computes counts, top, rising and not-yet-built capabilities, the strongest evidence and top pending matches for the past seven days. The proposer model, if any, writes a headline, summary and up to five highlights under a JSON schema; highlights must cite supplied match IDs or are dropped, and links and markdown are stripped. Digests are stored per week-ending date, shown in the workspace to every role, exposed through `get_digest` over MCP, and optionally posted to a Slack, Discord or generic HTTPS webhook pinned to a public IP. The scheduler runs it once on the chosen UTC weekday after the scan hour.
-- **Catalog suggestions.** Propose new terms from missed and dismissed stories, and new capabilities from recurring unmatched themes. An admin approves each.
+- **Catalog suggestions (shipped).** Three types, each stored once and decided by an admin: remove a phrase (at least three dismissed keyword matches and accepted no more than a quarter of dismissed; no model), add a phrase (model reads accepted matches the phrases missed; the phrase must appear verbatim in that evidence and not more often in dismissed evidence), and add a capability (model reads up to 40 unmatched recent events; each suggestion needs two distinct events and phrases found in them). Matches now store their keyword hits. Runs on demand and weekly after a scheduled scan. `list_catalog_suggestions` exposes pending items over MCP.
 - **Source discovery.** Suggest feeds and queries based on accepted evidence.
 - **Prompt evals.** A fixed set built from reviewed matches, run when a prompt or model changes.
 

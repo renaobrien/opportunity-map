@@ -224,6 +224,7 @@ export async function createApp(db, env) {
         return send({
           role,
           digest: await store.latestDigest(),
+          suggestions: role === "admin" ? await store.suggestions() : [],
           digestSettings:
             role === "admin"
               ? {
@@ -386,6 +387,11 @@ export async function createApp(db, env) {
         return send({ message });
       }
       if (path === "/api/run") return send(await store.run());
+      if (path === "/api/suggestions") {
+        if (b.generate) return send(await store.suggest());
+        await store.decide(id, b.decision, role, b.availability);
+        return send({ ok: true });
+      }
       if (path === "/api/digest") {
         if (b.generate) {
           const d = await store.digest({ deliver: b.deliver === true });

@@ -48,6 +48,16 @@ Each story can produce up to three proposals, each tied to a catalog capability 
 
 Test and save sends a small model request. Choose the proposer and reviewer, then save the settings. You can use different providers or call the same model twice. **Both providers, and the embedding provider if the prefilter is on, receive source excerpts and product information.** Connect only content you are authorized to process with them. Model calls can incur charges. Each scan attempts up to five new stories by default, with up to two calls per story. Set `MAX_MODEL_STORIES` on the host to adjust the cap.
 
+## Catalog suggestions
+
+Workspace → Catalog suggestions turns your reviews into catalog edits for an admin to approve:
+
+- **Phrases to remove.** A phrase behind at least three dismissed keyword matches and few accepted ones. Needs no model.
+- **Phrases to add.** With a proposer model selected, accepted stories the current phrases missed are sent to the model, which suggests up to five phrases per capability. Each phrase must appear word for word in that evidence and must not appear in more dismissed stories than accepted ones.
+- **New capabilities.** With a proposer model selected, recent stories that matched nothing (one per event, last 30 days, up to 40) are checked for recurring needs. Each suggestion must cite at least two separate events, and its phrases must appear in those stories.
+
+Choose Find suggestions at any time. They also run once a week after a scheduled scan. Approving edits the catalog; rejected suggestions are never shown again. Agents can read pending suggestions through the `list_catalog_suggestions` MCP tool.
+
 ## Weekly digest
 
 Workspace → Weekly digest summarizes the past seven days: accepted events and total reports, top and rising capabilities against the prior week, demand for capabilities on the roadmap or not yet built, the strongest evidence and the highest-scored matches awaiting review. Every number is computed from the workspace. When a proposer model is selected, it also writes a headline, a short summary and up to five highlights. Each highlight must cite matches from the supplied evidence; highlights without a valid citation are dropped, and links and formatting are stripped from the model's text.

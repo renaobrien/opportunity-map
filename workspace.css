@@ -695,7 +695,8 @@ body .bar .primary {
   margin-top: 12px;
   font-size: 13px;
 }
-.candidate .note input {
+.candidate .note input,
+.candidate .note select {
   display: block;
   width: 100%;
   margin-top: 4px;
@@ -739,4 +740,11 @@ dialog .guide p {
 .digest .cites {
   font-size: 12px;
   color: var(--muted);
+}
+.candidate .note select {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
 }

@@ -10,6 +10,7 @@ import { propose, generate } from "../lib/agents.mjs";
 import { embed, rank, cosine } from "../lib/embed.mjs";
 import { assign, canonicalURL } from "../lib/cluster.mjs";
 import { facts, narrate, render, payload } from "../lib/digest.mjs";
+import { removals, additions, newCapabilities } from "../lib/suggest.mjs";
 const cap = {
   id: "cap-1",
   product: "Access",
@@ -371,6 +372,119 @@ test("weekly digest numbers, citations and formats", async () => {
   assert(discord.startsWith("**Access demand rises**"));
   assert(payload("https://example.org/hook", d).digest);
 });
+test("catalog suggestions are checked against evidence", async () => {
+  const cap = {
+    id: "a",
+    product: "P",
+    capability: "Access",
+    terms: "guest accounts, audit",
+  };
+  const m = (id, review, hits) => ({
+    id,
+    capId: "a",
+    review,
+    reason: "Matched terms · " + hits.join(", "),
+  });
+  assert.deepEqual(
+    removals(
+      [
+        m("1", "dismissed", ["audit"]),
+        m("2", "dismissed", ["audit", "guest accounts"]),
+        { ...m("3", "dismissed", []), hits: ["audit"] },
+        m("4", "accepted", ["guest accounts"]),
+      ],
+      [cap],
+    ).map((r) => [r.term, r.evidence.length]),
+    [["audit", 3]],
+  );
+  const e = { OPENAI_API_KEY: random(), OPENAI_MODEL: "test" };
+  const reply = (data) => async () => ({
+    output: [
+      { content: [{ type: "output_text", text: JSON.stringify(data) }] },
+    ],
+  });
+  const added = await additions(
+    cap,
+    [
+      {
+        id: "x",
+        title: "Contractors keep access",
+        quote: "",
+        text: "Former contractors keep access after offboarding.",
+      },
+    ],
+    ["Offboarding survey results", "offboarding party", "unrelated"],
+    "openai",
+    e,
+    reply({
+      phrases: [
+        { phrase: "former contractors", reason: "Specific" },
+        { phrase: "Guest Accounts", reason: "Already present" },
+        { phrase: "made up phrase", reason: "Not in text" },
+        { phrase: "offboarding", reason: "Also in dismissed" },
+      ],
+    }),
+  );
+  assert.deepEqual(
+    added.map((a) => [a.term, a.evidence]),
+    [["former contractors", ["x"]]],
+  );
+  assert.deepEqual(await additions(cap, [{}], [], "rules", e), []);
+  const stories = [
+    {
+      id: "s1",
+      cluster: "s1",
+      title: "Usage-based pricing confuses buyers",
+      text: "",
+    },
+    {
+      id: "s2",
+      cluster: "s1",
+      title: "Second report",
+      text: "usage-based pricing",
+    },
+    {
+      id: "s3",
+      cluster: "s3",
+      title: "Buyers want usage-based pricing caps",
+      text: "",
+    },
+  ];
+  const ask = (ids) =>
+    newCapabilities(
+      [cap],
+      stories,
+      "openai",
+      e,
+      reply({
+        capabilities: [
+          {
+            product: "Billing",
+            capability: "Usage pricing",
+            terms: ["usage-based pricing", "invented"],
+            story_ids: ids,
+            reason: "Recurs",
+          },
+          {
+            product: "P",
+            capability: "access",
+            terms: ["usage-based pricing"],
+            story_ids: ["s1", "s3"],
+            reason: "Duplicate",
+          },
+        ],
+      }),
+    );
+  assert.deepEqual(
+    (await ask(["s1", "s3", "bogus"])).map((c) => [
+      c.capability,
+      c.term,
+      c.evidence,
+    ]),
+    [["Usage pricing", "usage-based pricing", ["s1", "s3"]]],
+  );
+  assert.deepEqual(await ask(["s1", "s2"]), []);
+});
 test("connector payloads normalize to text and source links", async () => {
   const token = random();
   assert.equal(
@@ -495,37 +609,58 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
     if (url === "https://api.openai.com/v1/responses") {
       calls.model++;
       const input = JSON.parse(body.input[0].content);
-      const reply = input.period
+      const reply = input.capability
         ? {
-            headline: "Access demand this week",
-            summary: "One accepted event.",
-            highlights: input.matches.map((m) => ({
-              text: "Evidence for " + m.capability,
-              match_ids: [m.id],
-            })),
+            phrases: [
+              { phrase: "contracts end", reason: "Specific" },
+              { phrase: "never in the text", reason: "Invented" },
+            ],
           }
-        : !input.source
-          ? { ok: true }
-          : input.proposals
+        : input.stories
+          ? {
+              capabilities: [
+                {
+                  product: "Billing",
+                  capability: "Usage pricing",
+                  terms: ["usage-based pricing"],
+                  story_ids: input.stories
+                    .filter((st) => /usage-based/i.test(st.title))
+                    .map((st) => st.id),
+                  reason: "Recurs across buyers",
+                },
+              ],
+            }
+          : input.period
             ? {
-                verdicts: input.proposals.map((p) => ({
-                  index: p.index,
-                  supported: true,
-                  strength: 3,
-                  reason: "Direct need",
+                headline: "Access demand this week",
+                summary: "One accepted event.",
+                highlights: input.matches.map((m) => ({
+                  text: "Evidence for " + m.capability,
+                  match_ids: [m.id],
                 })),
               }
-            : {
-                opportunities: [
-                  {
-                    capability_id: input.catalog[0].id,
-                    application: "Revoke contractor access",
-                    problem: "Access outlives contracts",
-                    buyer: "",
-                    quote: input.source.text.slice(0, 30),
-                  },
-                ],
-              };
+            : !input.source
+              ? { ok: true }
+              : input.proposals
+                ? {
+                    verdicts: input.proposals.map((p) => ({
+                      index: p.index,
+                      supported: true,
+                      strength: 3,
+                      reason: "Direct need",
+                    })),
+                  }
+                : {
+                    opportunities: [
+                      {
+                        capability_id: input.catalog[0].id,
+                        application: "Revoke contractor access",
+                        problem: "Access outlives contracts",
+                        buyer: "",
+                        quote: input.source.text.slice(0, 30),
+                      },
+                    ],
+                  };
       return Response.json({
         output: [
           { content: [{ type: "output_text", text: JSON.stringify(reply) }] },
@@ -625,7 +760,10 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
   await req("options", { provider: "rules", hour: 10, enabled: true });
   await store.tick(new Date("2026-01-02T12:00:00Z"));
   await store.tick(new Date("2026-01-02T14:00:00Z"));
-  assert.equal((await store.all("jobs")).length, 1);
+  assert.deepEqual(
+    (await store.all("jobs")).map((j) => j.id.split(":")[0]).sort(),
+    ["daily", "suggest"],
+  );
   // Model mode with the semantic prefilter.
   assert.equal(
     (
@@ -751,6 +889,65 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
     await req("digest", { generate: true, deliver: true })
   ).json();
   assert.match(sent.message, /Delivery failed/);
+  // Catalog suggestions: accept a model match the phrases missed, add unmatched themes.
+  assert.equal(
+    (await req("review", { id: fresh.id, status: "accepted" })).status,
+    200,
+  );
+  for (const [n, title] of [
+    [1, "Buyers ask for usage-based pricing"],
+    [2, "Usage-based pricing spreads to analytics"],
+  ]) {
+    const st = await store.addStory("feed", {
+      title,
+      text: title + " in new markets.",
+      url: "https://example.org/pricing-" + n,
+    });
+    await db.query("UPDATE stories SET cluster=id WHERE id=$1", [st.id]);
+  }
+  assert.equal(
+    (await req("suggestions", { generate: true }, env.EDITOR_TOKEN)).status,
+    403,
+  );
+  const sug = await (await req("suggestions", { generate: true })).json();
+  assert.equal(sug.added, 2, JSON.stringify(sug));
+  const pendingSug = (await (await req("workspace")).json()).suggestions;
+  assert.deepEqual(pendingSug.map((x) => [x.type, x.term]).sort(), [
+    ["add_term", "contracts end"],
+    ["new_capability", "usage-based pricing"],
+  ]);
+  assert.equal(
+    (await (await req("workspace", null, env.VIEWER_TOKEN)).json()).suggestions
+      .length,
+    0,
+  );
+  assert.equal(
+    JSON.parse((await call("list_catalog_suggestions")).content[0].text).length,
+    2,
+  );
+  const termSug = pendingSug.find((x) => x.type === "add_term");
+  const capSug = pendingSug.find((x) => x.type === "new_capability");
+  assert.equal(termSug.evidence[0].url, "https://example.org/contractors");
+  await req("suggestions", { id: termSug.id, decision: "approved" });
+  await req("suggestions", {
+    id: capSug.id,
+    decision: "approved",
+    availability: "roadmap",
+  });
+  const newCatalog = (await (await req("workspace")).json()).catalog;
+  assert(newCatalog[0].terms.endsWith(", contracts end"));
+  assert.deepEqual(
+    newCatalog.slice(1).map((c) => [c.product, c.capability, c.status]),
+    [["Billing", "Usage pricing", "roadmap"]],
+  );
+  assert.equal(
+    (await req("suggestions", { id: termSug.id, decision: "rejected" })).status,
+    400,
+  );
+  assert.equal(
+    (await (await req("suggestions", { generate: true })).json()).added,
+    0,
+  );
   await store.tick(new Date("2026-12-18T13:00:00Z"));
   await store.tick(new Date("2026-12-18T14:00:00Z"));
   assert.equal(
