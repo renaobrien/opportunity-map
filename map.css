@@ -1,3 +1,5 @@
+/* Dashboard colors, chart scales and responsive layouts for the map and detail views.
+   The workspace supplies the brand color for both themes. */
 :root {
   --bg: #ffffff;
   --surface: #f4f4f4;
