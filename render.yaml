@@ -23,6 +23,7 @@ services:
         generateValue: true
       - key: VIEWER_TOKEN
         generateValue: true
+# The service connects over Render's private network. The empty allowlist blocks external database access.
 databases:
   - name: opportunity-data
     plan: basic-256mb
