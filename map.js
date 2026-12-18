@@ -1,3 +1,5 @@
+// Render rankings, source evidence and filtered exports from a normalized map.
+// The workspace supplies the data and handles votes and saved signals.
 window.startMap = function (DATA, workspace) {
   "use strict";
 
