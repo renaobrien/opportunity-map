@@ -1,6 +1,6 @@
 # Opportunity Map roadmap spec
 
-Status: Phase 1 shipped. Phase 2 shipped except cost controls: semantic prefilter, story clustering, weekly digest, catalog suggestions, source discovery and prompt evals. Phase 3 in progress: review queue speed and velocity view shipped.
+Status: Phase 1 shipped. Phase 2 shipped except cost controls: semantic prefilter, story clustering, weekly digest, catalog suggestions, source discovery and prompt evals. Phase 3 in progress: review queue speed, velocity view and ticket systems shipped.
 
 ## Goals
 
@@ -70,15 +70,15 @@ Status: Phase 1 shipped. Phase 2 shipped except cost controls: semantic prefilte
 - Authentication uses the existing role tokens as `Authorization: Bearer`. Session cookies are ignored on this route. Requests with a browser `Origin` header are refused.
 - `tools/list` returns only the tools the caller's role can use.
 
-| Tool | Role | Purpose |
-|---|---|---|
-| `list_capabilities` | viewer | Catalog with accepted and pending counts |
-| `top_capabilities` | viewer | Accepted mentions in the last N days, with the previous period for comparison |
-| `search_opportunities` | viewer | Filter by text, product, capability, review status and date |
-| `get_evidence` | viewer | Full match, quote, reviewer reason, note and a source excerpt |
-| `review_match` | editor | Accept or dismiss with an optional note |
-| `submit_signal` | editor | Save a link, feed, keyword or topic |
-| `run_scan` | admin | Start a scan |
+| Tool                   | Role   | Purpose                                                                       |
+| ---------------------- | ------ | ----------------------------------------------------------------------------- |
+| `list_capabilities`    | viewer | Catalog with accepted and pending counts                                      |
+| `top_capabilities`     | viewer | Accepted mentions in the last N days, with the previous period for comparison |
+| `search_opportunities` | viewer | Filter by text, product, capability, review status and date                   |
+| `get_evidence`         | viewer | Full match, quote, reviewer reason, note and a source excerpt                 |
+| `review_match`         | editor | Accept or dismiss with an optional note                                       |
+| `submit_signal`        | editor | Save a link, feed, keyword or topic                                           |
+| `run_scan`             | admin  | Start a scan                                                                  |
 
 - Tool results label source text as untrusted third-party content.
 
@@ -102,6 +102,7 @@ Status: Phase 1 shipped. Phase 2 shipped except cost controls: semantic prefilte
 
 - **Review queue speed (shipped).** Keys while the queue is open: j/k or arrows move, a accept, d dismiss, x select, n note, e source excerpt, o open source; ignored while typing, Escape leaves a field. Decisions update the queue in place and keep the position, without reloading the workspace. Bulk accept or dismiss with one shared note through `/api/review` `ids` (1 to 100, all must exist before anything changes, one activity entry). Catalog phrases and stored hits are highlighted in the quote and in a 700-character source excerpt centered on the first matched phrase, sent only for pending matches.
 - **Velocity view (shipped).** Computed in the map from each capability's mention dates, one per event: weekly counts for the eight weeks ending today (live workspace) or the snapshot's as-of date. Momentum is the last 7 days minus the prior 7, ties broken by this week's count then total. The priority map can rank by mentions or momentum and shows a sparkline and the change per row; the capability drawer shows the eight-week chart and mentions newest first. "Worth a look" leads with up to three rising capabilities, then today's opportunities fill the rest. The demo spreads its sample dates over three weeks.
+- **Ticket systems (shipped, added on request).** GitHub, Linear (GraphQL), Jira Cloud (REST v3, `search/jql`, ADF bodies) and Asana as both sources and destinations, plus a generic webhook for any other tool. One configuration per system serves both directions; a `SCAN` flag turns scanning off. Issues are created only from accepted matches, by editors, at most once per system per match (repeats return the stored issue). The match stores `tickets` [{system, key, url, created}], shown on the map card, in MCP results and through `create_ticket`. Jira sites must be `*.atlassian.net`; webhook URLs are treated as secrets and posted to through the public-IP-pinned client.
 - **Ask the map.** Natural-language questions over accepted evidence, answered with citations.
 - **Named reviewers.** Named editor tokens so votes and review notes have an author.
 - **Multiple configurations per connector** and a higher saved-signal limit.

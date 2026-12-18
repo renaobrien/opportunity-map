@@ -2470,3 +2470,26 @@ button.u:hover {
 .velo p {
   margin: 0;
 }
+/* Issues created from an opportunity */
+.ticket {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+.ticket > span:first-child {
+  font: 500 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.ticket .btn {
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+.ticket a,
+.ticket .sent {
+  font-family: var(--mono);
+}

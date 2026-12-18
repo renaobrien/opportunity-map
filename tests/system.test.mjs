@@ -4,7 +4,13 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "../server.mjs";
-import { feedRows, publicText, collect, safeURL } from "../lib/connectors.mjs";
+import {
+  feedRows,
+  publicText,
+  collect,
+  safeURL,
+  scanned,
+} from "../lib/connectors.mjs";
 import { match, seal, unseal, excerpt } from "../lib/monitor.mjs";
 import { propose, generate } from "../lib/agents.mjs";
 import { embed, rank, cosine } from "../lib/embed.mjs";
@@ -12,6 +18,13 @@ import { assign, canonicalURL } from "../lib/cluster.mjs";
 import { facts, narrate, render, payload } from "../lib/digest.mjs";
 import { removals, additions, newCapabilities } from "../lib/suggest.mjs";
 import { buildCases, sample, metrics, runEval } from "../lib/evals.mjs";
+import {
+  readTickets,
+  createTicket,
+  ticketContent,
+  adfText,
+  adfDoc,
+} from "../lib/tickets.mjs";
 import {
   sourceHosts,
   feedLinks,
@@ -619,6 +632,163 @@ test("source discovery suggests feeds, searches and removals", async () => {
   );
   assert.deepEqual(await queries([{ cap, evidence }], [], "rules", e), []);
 });
+test("ticket systems read issues and create them from accepted matches", async () => {
+  const seen = [];
+  const reply = (r) => async (url, headers, body) => {
+    seen.push({ url, headers, body });
+    return typeof r === "function" ? r(url, body) : r;
+  };
+  const linear = {
+    LINEAR_TEAM: "eng",
+    LINEAR_API_KEY: "lin_api_x",
+  };
+  const issues = await readTickets(
+    "linear",
+    linear,
+    reply({
+      data: {
+        issues: {
+          nodes: [
+            {
+              title: "Guest access",
+              description: "Customers ask",
+              url: "https://linear.app/x/ENG-1",
+            },
+          ],
+        },
+      },
+    }),
+  );
+  assert.equal(issues[0].text, "Customers ask");
+  assert.equal(seen[0].headers.Authorization, "lin_api_x");
+  assert.equal(seen[0].body.variables.key, "ENG");
+  await assert.rejects(
+    readTickets("linear", linear, reply({ errors: [{ message: "Bad key" }] })),
+    /Linear: Bad key/,
+  );
+  await assert.rejects(
+    readTickets(
+      "jira",
+      { JIRA_SITE: "evil.example", JIRA_PROJECT: "OPS" },
+      reply({}),
+    ),
+    /Jira Cloud site/,
+  );
+  const jira = {
+    JIRA_SITE: "Acme.atlassian.net",
+    JIRA_PROJECT: "OPS",
+    JIRA_EMAIL: "a@b.c",
+    JIRA_API_TOKEN: "t",
+  };
+  const ji = await readTickets(
+    "jira",
+    jira,
+    reply({
+      issues: [
+        {
+          key: "OPS-7",
+          fields: {
+            summary: "Temporary passes",
+            description: adfDoc("Line one\nSee https://example.org/x"),
+          },
+        },
+      ],
+    }),
+  );
+  assert.equal(ji[0].url, "https://acme.atlassian.net/browse/OPS-7");
+  assert.equal(ji[0].text, "Line one\nSee https://example.org/x\n");
+  assert.match(seen.at(-1).url, /search\/jql\?.*project%20%3D%20%22OPS%22/);
+  assert.match(seen.at(-1).headers.Authorization, /^Basic /);
+  assert.equal(adfText({ type: "doc", content: [] }), "");
+  const m = {
+    id: "m1",
+    product: "Access",
+    capability: "Temporary access",
+    application: "Expiring guest passes",
+    problem: "Access outlives contracts",
+    quote: "Accounts stay open",
+    url: "https://example.org/a",
+    source: "RSS or Atom",
+    also: [{ source: "Brave Search", url: "https://example.org/b" }],
+    reviewNote: "Clear need",
+  };
+  const c = ticketContent(m);
+  assert.equal(c.title, "Temporary access: Expiring guest passes");
+  assert.match(c.body, /Evidence: “Accounts stay open”/);
+  assert.match(
+    c.body,
+    /Also reported by Brave Search: https:\/\/example.org\/b/,
+  );
+  assert.match(c.body, /Review note: Clear need/);
+  const made = await createTicket(
+    "linear",
+    linear,
+    m,
+    reply((url, body) =>
+      body.query.startsWith("query")
+        ? { data: { teams: { nodes: [{ id: "team-1" }] } } }
+        : {
+            data: {
+              issueCreate: {
+                success: true,
+                issue: {
+                  identifier: "ENG-9",
+                  url: "https://linear.app/x/ENG-9",
+                },
+              },
+            },
+          },
+    ),
+  );
+  assert.deepEqual(made, { key: "ENG-9", url: "https://linear.app/x/ENG-9" });
+  assert.equal(seen.at(-1).body.variables.input.teamId, "team-1");
+  const jm = await createTicket("jira", jira, m, reply({ key: "OPS-8" }));
+  assert.equal(jm.url, "https://acme.atlassian.net/browse/OPS-8");
+  const fields = seen.at(-1).body.fields;
+  assert.equal(fields.issuetype.name, "Task");
+  assert.equal(fields.project.key, "OPS");
+  assert(
+    JSON.stringify(fields.description).includes(
+      '"marks":[{"type":"link","attrs":{"href":"https://example.org/a"}}]',
+    ),
+  );
+  const am = await createTicket(
+    "asana",
+    { ASANA_PROJECT: "123", ASANA_TOKEN: "t" },
+    m,
+    reply({
+      data: { gid: "55", permalink_url: "https://app.asana.com/0/123/55" },
+    }),
+  );
+  assert.equal(am.key, "Task 55");
+  assert.deepEqual(seen.at(-1).body.data.projects, ["123"]);
+  await assert.rejects(
+    createTicket("github", { GITHUB_REPO: "a/b" }, m, reply({})),
+    /GitHub token/,
+  );
+  const gm = await createTicket(
+    "github",
+    { GITHUB_REPO: "a/b", GITHUB_TOKEN: "t" },
+    m,
+    reply({ number: 4, html_url: "https://github.com/a/b/issues/4" }),
+  );
+  assert.equal(gm.key, "#4");
+  let posted;
+  const wm = await createTicket(
+    "webhook",
+    { TICKET_WEBHOOK: "https://hooks.example/x" },
+    m,
+    undefined,
+    async (url, body) => (posted = { url, body }),
+  );
+  assert.deepEqual(wm, { key: "Sent", url: "" });
+  assert.equal(scanned("linear", { SCAN: "off" }), false);
+  assert.equal(scanned("github", {}), true);
+  assert.equal(scanned("webhook", {}), false);
+  assert.equal(scanned("openai", {}), false);
+  assert.equal(posted.body.type, "opportunity");
+  assert.equal(posted.body.match.quote, "Accounts stay open");
+});
 test("prompt evals score against review decisions without leaking them", async () => {
   const catalog = [
     {
@@ -1023,6 +1193,90 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
     (await (await req("workspace")).json()).matches[0].review,
     "accepted",
   );
+  // Ticket systems: Linear as a destination only, then an issue from the accepted match.
+  const beforeLinear = global.fetch;
+  let linearCalls = 0;
+  global.fetch = async (u, init = {}) => {
+    if (String(u) !== "https://api.linear.app/graphql")
+      return beforeLinear(u, init);
+    linearCalls++;
+    const q = JSON.parse(init.body).query;
+    return Response.json(
+      q.includes("issues(")
+        ? { data: { issues: { nodes: [] } } }
+        : q.includes("teams(")
+          ? { data: { teams: { nodes: [{ id: "team-1" }] } } }
+          : {
+              data: {
+                issueCreate: {
+                  success: true,
+                  issue: {
+                    identifier: "ENG-9",
+                    url: "https://linear.app/acme/issue/ENG-9",
+                  },
+                },
+              },
+            },
+    );
+  };
+  const linkedUp = await (
+    await req("connect", {
+      id: "linear",
+      values: {
+        LINEAR_TEAM: "ENG",
+        LINEAR_API_KEY: "lin_api_" + random(),
+        SCAN: "off",
+      },
+    })
+  ).json();
+  assert.match(linkedUp.message, /Scanning is off/);
+  const wsTickets = await (await req("workspace")).json();
+  assert.deepEqual(
+    wsTickets.ticketTargets.map((t) => t.id),
+    ["github", "linear"],
+  );
+  assert(!JSON.stringify(wsTickets).includes("lin_api_"));
+  assert.deepEqual(
+    (await (await req("workspace", null, env.VIEWER_TOKEN)).json())
+      .ticketTargets,
+    [],
+  );
+  assert.equal(
+    (await req("ticket", { id, system: "linear" }, env.VIEWER_TOKEN)).status,
+    403,
+  );
+  assert.match(
+    (await (await req("ticket", { id, system: "jira" })).json()).error,
+    /Connect Jira/,
+  );
+  const created = await (
+    await req("ticket", { id, system: "linear" }, env.EDITOR_TOKEN)
+  ).json();
+  assert.equal(created.ticket.key, "ENG-9");
+  assert.match(created.message, /ENG-9 created/);
+  const callsAfter = linearCalls;
+  const repeat = JSON.parse(
+    (await call("create_ticket", { id, system: "linear" }, env.EDITOR_TOKEN))
+      .content[0].text,
+  );
+  assert.equal(repeat.existing, true);
+  assert.equal(linearCalls, callsAfter);
+  assert.equal(
+    (await call("create_ticket", { id, system: "linear" })).isError,
+    true,
+  );
+  assert.deepEqual(
+    (await (await req("workspace")).json()).matches[0].tickets.map(
+      (t) => t.url,
+    ),
+    ["https://linear.app/acme/issue/ENG-9"],
+  );
+  const searched = JSON.parse(
+    (await call("search_opportunities", {})).content[0].text,
+  );
+  assert.equal(searched[0].tickets[0].key, "ENG-9");
+  await req("connect", { id: "linear", remove: true });
+  global.fetch = beforeLinear;
   await req("options", { provider: "rules", hour: 10, enabled: true });
   await store.tick(new Date("2026-01-02T12:00:00Z"));
   await store.tick(new Date("2026-01-02T14:00:00Z"));

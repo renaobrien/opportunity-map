@@ -19,7 +19,9 @@ import {
   missing,
   Problem,
   assert,
+  postPublic,
 } from "./lib/connectors.mjs";
+import { ticketSystems, ticketSources } from "./lib/tickets.mjs";
 import { generate } from "./lib/agents.mjs";
 import { mcp } from "./lib/mcp.mjs";
 import { embed, embedders } from "./lib/embed.mjs";
@@ -225,6 +227,8 @@ export async function createApp(db, env, deps = {}) {
             model: ai.includes(id),
             generates: models.includes(id),
             embeds: embedders.includes(id),
+            ticket: ticketSystems.includes(id),
+            scans: !ai.includes(id) && id !== "webhook",
             connected: !!conns[id],
             values:
               role === "admin"
@@ -268,6 +272,13 @@ export async function createApp(db, env, deps = {}) {
           signals,
           votes,
           available,
+          ticketTargets:
+            role === "viewer"
+              ? []
+              : (await store.ticketTargets()).map((id) => ({
+                  id,
+                  name: services[id][0],
+                })),
           history,
           stories,
         });
@@ -281,7 +292,9 @@ export async function createApp(db, env, deps = {}) {
         role !== "admin" &&
         !(
           role === "editor" &&
-          ["/api/signal", "/api/vote", "/api/review"].includes(path)
+          ["/api/signal", "/api/vote", "/api/review", "/api/ticket"].includes(
+            path,
+          )
         )
       )
         return send({ error: "This action requires additional access." }, 403);
@@ -405,9 +418,22 @@ export async function createApp(db, env, deps = {}) {
           );
           assert(result?.ok === true, "Unexpected model reply.");
           message = "Model responded.";
+        } else if (id === "webhook") {
+          await postPublic(settings.TICKET_WEBHOOK, {
+            type: "test",
+            title: "Opportunity Map connection test",
+            body: "Ignore this test. Real payloads have type opportunity.",
+          });
+          message = "Test payload delivered.";
         } else {
           const results = await collect(id, settings);
-          message = "Read " + results.length + " items.";
+          message =
+            "Read " +
+            results.length +
+            " items." +
+            (ticketSources.includes(id) && settings.SCAN === "off"
+              ? " Scanning is off; this system only receives issues."
+              : "");
         }
         conns[id] = next;
         await store.put("connections", conns);
@@ -469,6 +495,16 @@ export async function createApp(db, env, deps = {}) {
         return send(
           await store.review(b.ids ?? id, b.status, b.note || "", role),
         );
+      }
+      if (path === "/api/ticket") {
+        const t = await store.ticket(id, b.system, role);
+        return send({
+          ticket: t,
+          message: t.existing
+            ? "Already created: " + t.key
+            : services[b.system][0] +
+              (t.url ? " issue " + t.key + " created." : " webhook delivered."),
+        });
       }
       if (path === "/api/signal") {
         if (b.remove) {

@@ -14,7 +14,7 @@ See which product capabilities come up in the news. Connect a product catalog to
 2. **Deploy.** Use the button above, review the blueprint and open your new HTTPS service once its health check passes. Render creates the schema and generates the secrets. In the web service's Environment panel, reveal `ADMIN_TOKEN` and enter it on the deployed sign-in screen. Keep it in your password manager. Never enter provider keys in GitHub.
 3. **Brand the workspace.** In Workspace → Branding, set your organization and accent color. To change the default title, logo or repository link for all new deployments, fork the repository and edit [config.js](config.js). Use a data URI for a custom logo. Point the deploy button at your fork.
 4. **Describe a capability.** In Product catalog add your product, a capability, its availability and specific comma-separated phrases. For a first test, open [GitHub's changelog](https://github.blog/changelog/), pick a phrase from a current story and include it in your terms. Keyword matching ignores case and uses literal phrases. You can remove the test capability later.
-5. **Connect news.** Under News & sources choose RSS or Atom. Enter `https://github.blog/changelog/feed/` and choose Test and save. This reads a sample and saves the settings only on success. By default, no sources are connected.
+5. **Connect news.** Under Sources & tickets choose RSS or Atom. Enter `https://github.blog/changelog/feed/` and choose Test and save. This reads a sample and saves the settings only on success. By default, no sources are connected.
 6. **Run a scan.** Open Workspace → Run a scan. Check News inbox & activity for collected headlines, failures and counts. Review matches shows proposed product links and supporting text. Accept a match to include it in the map or dismiss it to leave it out. Catalog phrases are highlighted in the quote and in a source excerpt. Use the keyboard to move fast: `j`/`k` move, `a` accepts, `d` dismisses, `x` selects, `n` writes a note, `e` opens the excerpt, `o` opens the source. Select several matches to accept or dismiss them together with one note. Choose View map. No matches? Check the latest headlines and adjust your catalog terms.
 7. **Automate.** Under Models and schedule, select the UTC hour and enable daily scans. The service checks every minute and claims one scheduled run per UTC date. An always-on web service is required. You can run an extra scan manually. The schedule starts disabled.
 
@@ -22,19 +22,30 @@ The priority map counts accepted mentions across available dates. Switch the ran
 
 ## Connector access
 
-One configuration per connector is stored per deployment. Use Save a signal in Opportunities to add more public pages, feeds or search terms. The scanner reads up to ten saved signals per run. It never posts to connected accounts.
+One configuration per connector is stored per deployment. Use Save a signal in Opportunities to add more public pages, feeds or search terms. The scanner reads up to ten saved signals per run. It never posts to connected accounts; ticket systems are written to only when someone creates an issue from a match.
 
-| Connector | What to grant or supply | What is read per scan |
-|---|---|---|
-| RSS / Atom | Direct public HTTPS feed | Up to ten items |
-| Web page | Public HTTPS article URL | One page, without executing scripts |
-| GitHub | Owner/repository. For private repos use a fine-grained token limited to the repository, with read access to Contents and Issues | Five recent releases and up to five open issues, excluding pull requests |
-| Slack | Channel ID and bot token with [history scope](https://docs.slack.dev/reference/methods/conversations.history/). Invite the app to that channel | Up to ten recent messages, excluding bot messages |
-| Google Drive | Google Doc ID and [Drive read-only OAuth access](https://developers.google.com/workspace/drive/api/guides/manage-downloads). Share the document with the authorized account | One Google Doc exported as text |
-| Notion | Integration token with Read content. Connect the integration to the selected page | Text from the first 100 top-level blocks |
-| Brave Search | Optional [search API key](https://api-dashboard.search.brave.com/app/documentation/web-search/get-started) and query | Five web result snippets per query |
+| Connector    | What to grant or supply                                                                                                                                                     | What is read per scan                                                    |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| RSS / Atom   | Direct public HTTPS feed                                                                                                                                                    | Up to ten items                                                          |
+| Web page     | Public HTTPS article URL                                                                                                                                                    | One page, without executing scripts                                      |
+| GitHub       | Owner/repository. For private repos use a fine-grained token limited to the repository, with read access to Contents and Issues                                             | Five recent releases and up to five open issues, excluding pull requests |
+| Slack        | Channel ID and bot token with [history scope](https://docs.slack.dev/reference/methods/conversations.history/). Invite the app to that channel                              | Up to ten recent messages, excluding bot messages                        |
+| Google Drive | Google Doc ID and [Drive read-only OAuth access](https://developers.google.com/workspace/drive/api/guides/manage-downloads). Share the document with the authorized account | One Google Doc exported as text                                          |
+| Notion       | Integration token with Read content. Connect the integration to the selected page                                                                                           | Text from the first 100 top-level blocks                                 |
+| Brave Search | Optional [search API key](https://api-dashboard.search.brave.com/app/documentation/web-search/get-started) and query                                                        | Five web result snippets per query                                       |
+| Linear       | Team key and a [personal API key](https://linear.app/docs/api-and-webhooks)                                                                                                 | The team's 20 most recently updated issues                               |
+| Jira Cloud   | Site (`acme.atlassian.net`), project key, account email and [API token](https://id.atlassian.com/manage-profile/security/api-tokens)                                        | The project's 20 most recently updated issues                            |
+| Asana        | Numeric project ID and a personal access token                                                                                                                              | Up to 20 open tasks                                                      |
 
 An expired Google access token needs replacement. For unattended access, configure `DRIVE_CLIENT_ID`, `DRIVE_CLIENT_SECRET` and `DRIVE_REFRESH_TOKEN` in Render. A complete refresh configuration takes precedence over the access token. For a 403, verify both the scopes and the specific channel, page, document or repository grant. For a 429, check provider quotas. To remove a credential, disconnect the connector and remove any matching environment secret. Historical content remains in PostgreSQL.
+
+## Ticket systems
+
+GitHub, Linear, Jira and Asana work in both directions. As sources, their recent issues are scanned like news, so customer requests filed by support or sales become evidence. Turn off "Scan new issues as news" on a connector to use it only as a destination. As destinations, an editor opens an accepted opportunity on the map and chooses Create in Linear (or Jira, Asana, GitHub). The issue's title is the capability and opportunity. Its body carries the problem, audience, quote, source link, other reports, review note and why it matched. Each match gets at most one issue per system, and the map links to it.
+
+For any other tool (ClickUp, Shortcut, Monday, ServiceNow and so on), connect Other ticket system (webhook) with an HTTPS URL from Zapier, Make, n8n or the tool's own inbound webhook. Each issue you create is posted there as JSON with `type`, `title`, `body` and the `match`. Testing sends a payload with `type: "test"`.
+
+Writing needs: a GitHub token with Issues read and write on the repository, a Linear key that can create issues in the team, a Jira token whose account can create issues in the project (issue type `Task` unless you set `JIRA_ISSUE_TYPE`), and an Asana token with access to the project. Agents can create issues with the `create_ticket` MCP tool.
 
 ## Models and agents
 
@@ -73,7 +84,7 @@ Workspace → Evaluate prompts scores the proposer and reviewer against your tea
 
 ## Connect agents over MCP
 
-The deployed service exposes a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp`. Agents authenticate with a role token as a bearer token. Viewers can list capabilities, rank them by recent mentions, search opportunities, read evidence and read the weekly digest. Editors can also review matches and submit signals. Admins can also start scans. Browser requests and session cookies are refused on this route.
+The deployed service exposes a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp`. Agents authenticate with a role token as a bearer token. Viewers can list capabilities, rank them by recent mentions, search opportunities, read evidence and read the weekly digest. Editors can also review matches, submit signals and create issues in connected ticket systems. Admins can also start scans. Browser requests and session cookies are refused on this route.
 
 Claude Code:
 
@@ -99,13 +110,13 @@ PostgreSQL stores the catalog, collected text, proposed matches, votes, signals 
 
 ## Repository guide
 
-| Folder | Contents |
-|---|---|
-| [agents](agents/) | Proposal and review prompts, plus instructions for external agents |
-| [docs](docs/) | The standalone demo served by GitHub Pages |
-| [lib](lib/) | News connectors, model providers, matching and scheduled scans |
-| [scripts](scripts/) | The demo and snapshot builder and the agent command-line client |
-| [tests](tests/) | Database, access control, connector and model tests |
+| Folder              | Contents                                                           |
+| ------------------- | ------------------------------------------------------------------ |
+| [agents](agents/)   | Proposal and review prompts, plus instructions for external agents |
+| [docs](docs/)       | The standalone demo served by GitHub Pages                         |
+| [lib](lib/)         | News connectors, model providers, matching and scheduled scans     |
+| [scripts](scripts/) | The demo and snapshot builder and the agent command-line client    |
+| [tests](tests/)     | Database, access control, connector and model tests                |
 
 ## Development and updates
 

@@ -2882,6 +2882,80 @@ window.startMap = function (DATA, workspace) {
       dayOf(it).date,
     );
   }
+  // Issues created from this opportunity, and buttons for connected ticket systems.
+  var TICKET_NAMES = {
+    github: "GitHub",
+    linear: "Linear",
+    jira: "Jira",
+    asana: "Asana",
+    webhook: "Webhook",
+  };
+  function ticketBlock(o) {
+    var made = o.tickets || [],
+      todo = (workspace.ticketTargets || []).filter(function (t) {
+        return !made.some(function (m) {
+          return m.system === t.id;
+        });
+      });
+    if (!made.length && !todo.length) return "";
+    return (
+      '<div class="ticket"><span>Issues</span>' +
+      made
+        .map(function (t) {
+          var name = TICKET_NAMES[t.system] || t.system;
+          return t.url
+            ? '<a href="' +
+                esc(t.url) +
+                '" target="_blank" rel="noopener">' +
+                esc(name + " " + t.key) +
+                " ↗</a>"
+            : '<span class="sent">' + esc(name) + " · sent</span>";
+        })
+        .join("") +
+      todo
+        .map(function (t) {
+          return (
+            '<button class="btn" data-ticket="' +
+            esc(o.id) +
+            '" data-system="' +
+            esc(t.id) +
+            '">Create in ' +
+            esc(t.name) +
+            "</button>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
+  async function makeTicket(b) {
+    b.disabled = true;
+    b.textContent = "Creating…";
+    var t = await workspace.createTicket(b.dataset.ticket, b.dataset.system);
+    if (!t) {
+      b.disabled = false;
+      b.textContent = "Try again";
+      return;
+    }
+    DAYS.forEach(function (d) {
+      (d.items || []).forEach(function (it) {
+        (it.opportunities || []).forEach(function (o) {
+          if (o.id === b.dataset.ticket)
+            o.tickets = (o.tickets || []).concat([t]);
+        });
+      });
+    });
+    var opened = Array.from(
+      document.querySelectorAll(".card>details[open]"),
+    ).map(function (d) {
+      return d.parentElement.id;
+    });
+    _cache.key = "";
+    render();
+    opened.forEach(function (id) {
+      if ($(id)) $(id).querySelector("details").open = true;
+    });
+  }
   function card(o, it) {
     var my = team.votes.local[o.id] || 0;
     var checked = o.check === "confirmed",
@@ -2963,6 +3037,7 @@ window.startMap = function (DATA, workspace) {
         })
         .join("") +
       "</div>" +
+      ticketBlock(o) +
       '<div class="how">' +
       esc(o.how) +
       "</div>" +
@@ -3951,6 +4026,11 @@ window.startMap = function (DATA, workspace) {
       each(".vote", function (v) {
         v.hidden = true;
       });
+    each("[data-ticket]", function (b) {
+      b.onclick = function () {
+        makeTicket(b);
+      };
+    });
     each('[data-act="up"],[data-act="down"]', function (b) {
       b.onclick = function () {
         vote(b.dataset.op, b.dataset.act === "up" ? 1 : -1);

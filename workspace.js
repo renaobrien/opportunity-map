@@ -315,6 +315,7 @@
         evidence: row.quote ? [{ quote: row.quote, found: true }] : [],
         unconfirmed_reasons: [],
         verification: { details: [] },
+        tickets: row.tickets || [],
       };
       day.items.push({
         id,
@@ -542,7 +543,7 @@
     modal(
       "Workspace",
       `<div class="guide"><p>Signed in as ${esc(cloud.role)} · ${cloud.options.enabled ? "Daily scan at " + String(cloud.options.hour).padStart(2, "0") + ":00 UTC" : "Schedule off"}</p>
-      ${a ? `<div class="menu">${button("identity", "01 &nbsp; Branding")}${button("catalog", "02 &nbsp; Product catalog · " + cloud.catalog.length)}${button("sourcesMenu", "03 &nbsp; News &amp; sources · " + connected)}${button("agents", "04 &nbsp; Models &amp; schedule")}${button("digestSetup", "05 &nbsp; Weekly digest")}${button("suggestPanel", "06 &nbsp; Suggestions · " + (cloud.suggestions || []).length)}${button("evalPanel", "07 &nbsp; Evaluate prompts")}${button("scan", "Run a scan →", true)}</div>` : ""}
+      ${a ? `<div class="menu">${button("identity", "01 &nbsp; Branding")}${button("catalog", "02 &nbsp; Product catalog · " + cloud.catalog.length)}${button("sourcesMenu", "03 &nbsp; Sources &amp; tickets · " + connected)}${button("agents", "04 &nbsp; Models &amp; schedule")}${button("digestSetup", "05 &nbsp; Weekly digest")}${button("suggestPanel", "06 &nbsp; Suggestions · " + (cloud.suggestions || []).length)}${button("evalPanel", "07 &nbsp; Evaluate prompts")}${button("scan", "Run a scan →", true)}</div>` : ""}
       ${button("review", "Review matches · " + pending().length)}${button("log", "News inbox &amp; activity")}${button("digestView", "Weekly digest")}
       <p id="message" role="status"></p><div class="buttons">${button("help", "Guide")}${button("logout", "Sign out")}${button("done", "View map")}</div></div>`,
     );
@@ -628,6 +629,8 @@
       });
     });
   }
+  const menuOf = (items) =>
+    `<div class="menu">${items.map((c) => button("service" + c.id, esc(c.name) + "<span>" + (c.connected ? "Connected" : "Set up →") + "</span>")).join("")}</div>`;
   function connectors(model) {
     const list = cloud.available.filter((c) => c.model === model),
       o = cloud.options;
@@ -644,10 +647,15 @@
         )
         .join("");
     panel(
-      model ? "Models and schedule" : "News and sources",
+      model ? "Models and schedule" : "Sources and ticket systems",
       `
-      <p>${model ? "Keyword matching needs no model. When enabled, AI sends source excerpts and catalog details to the selected providers. Their usage fees may apply." : "Select a connector to test access. Start with an RSS or Atom feed for a key-free scan. Access is read-only."}</p>
-      <div class="menu">${list.map((c) => button("service" + c.id, esc(c.name) + "<span>" + (c.connected ? "Connected" : "Set up →") + "</span>")).join("")}</div>
+      <p>${model ? "Keyword matching needs no model. When enabled, AI sends source excerpts and catalog details to the selected providers. Their usage fees may apply." : "Select a connector to test access. Start with an RSS or Atom feed for a key-free scan. Sources are read-only. Ticket systems write only when someone creates an issue from a match."}</p>
+      ${
+        model
+          ? menuOf(list)
+          : `<h3>Sources</h3>${menuOf(list.filter((c) => !c.ticket))}
+      <h3>Ticket systems</h3><p>Scan issues as customer requests, and create issues from accepted matches on the map. GitHub issues and releases are set up here.</p>${menuOf(list.filter((c) => c.ticket))}`
+      }
       ${
         model
           ? `<form id="scanForm" class="stack-form"><label>Proposer<select name="provider">${choices(o.provider)}</select></label><label>Reviewer<select name="reviewer">${choices(o.reviewer)}</select></label>
@@ -694,17 +702,21 @@
         .filter((f) => f !== "OLLAMA_URL")
         .map((f) => {
           const key = f.replace("?", ""),
-            secret = /TOKEN|KEY|SECRET/.test(key);
+            secret = /TOKEN|KEY|SECRET|WEBHOOK/.test(key);
+          if (key === "SCAN")
+            return `<label class="schedule"><input type="checkbox" name="SCAN" ${c.values.SCAN === "off" ? "" : "checked"}> Scan new issues as news</label>`;
           return `<label>${esc(key.replaceAll("_", " "))}${f.endsWith("?") ? " (optional)" : ""}<input name="${key}" type="${secret ? "password" : "text"}" value="${esc(c.values[key])}" placeholder="${secret && c.connected ? "Leave blank to retain secret" : ""}" autocomplete="off"></label>`;
         })
         .join("")}
-      <p>${c.model ? "Testing sends a short model request. Provider fees may apply." : "Testing reads the selected source without adding items to your map."} Secrets are encrypted on the server.</p>
+      <p>${c.model ? "Testing sends a short model request. Provider fees may apply." : c.id === "webhook" ? "Testing posts a test payload to the URL." : "Testing reads the selected source without adding items to your map."} Secrets are encrypted on the server.</p>
       <button class="btn primary">Test and save</button></form>${c.connected ? button("remove", "Disconnect") : ""}`,
     );
     bind("back", () => connectors(c.model));
     $("connectForm").onsubmit = (e) => {
       e.preventDefault();
       const values = Object.fromEntries(new FormData(e.target));
+      if (e.target.elements.SCAN)
+        values.SCAN = e.target.elements.SCAN.checked ? "on" : "off";
       act(
         () => api("connect", { id: c.id, values }),
         (r) => {
@@ -1199,6 +1211,16 @@
       download,
       votes: state.votes,
       signals: state.signals,
+      ticketTargets: readonly || demo ? [] : cloud?.ticketTargets || [],
+      async createTicket(id, system) {
+        try {
+          const r = await api("ticket", { id, system });
+          return r.ticket;
+        } catch (e) {
+          alert(e.message);
+          return null;
+        }
+      },
       async vote(id, value) {
         try {
           if (!demo) await api("vote", { id, value });
