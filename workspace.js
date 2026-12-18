@@ -1,3 +1,5 @@
+// Public demos keep examples in memory. Signed-in workspaces load their catalog and matches
+// from the hosted API. A packaged snapshot opens in read-only mode.
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
