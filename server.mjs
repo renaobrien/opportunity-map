@@ -3,17 +3,28 @@ import { readFile } from "node:fs/promises";
 import { randomUUID, timingSafeEqual, createHmac } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
-import { initialize, monitor, publicError, hash } from "./lib/monitor.mjs";
+import {
+  initialize,
+  monitor,
+  publicError,
+  hash,
+  excerpt,
+} from "./lib/monitor.mjs";
 import {
   services,
   secret,
   models,
+  ai,
   collect,
   missing,
   Problem,
   assert,
+  postPublic,
 } from "./lib/connectors.mjs";
+import { ticketSystems, ticketSources } from "./lib/tickets.mjs";
 import { generate } from "./lib/agents.mjs";
+import { mcp } from "./lib/mcp.mjs";
+import { embed, embedders } from "./lib/embed.mjs";
 // Serve only the browser assets listed here. Configuration secrets and agent code stay on the server.
 const files = {
   "index.html": "text/html",
@@ -36,14 +47,15 @@ const clean = (s, max = 180) => {
 const equal = (a, b) =>
   timingSafeEqual(Buffer.from(hash(a)), Buffer.from(hash(b)));
 // The HTTP API and scheduler share one database. Role checks run before private workspace actions.
-export async function createApp(db, env) {
+export async function createApp(db, env, deps = {}) {
   assert(
     env.APP_SECRET?.length >= 32 && env.ADMIN_TOKEN?.length >= 24,
     "Set APP_SECRET and ADMIN_TOKEN to different random secrets.",
   );
   assert(env.APP_SECRET !== env.ADMIN_TOKEN, "Use separate secrets.");
   await initialize(db);
-  const store = monitor(db, env);
+  const store = monitor(db, env, deps);
+  const agentTools = mcp(store, db);
   const roles = {
     admin: env.ADMIN_TOKEN,
     editor: env.EDITOR_TOKEN,
@@ -78,8 +90,49 @@ export async function createApp(db, env) {
         await db.query("SELECT 1");
         return send({ ok: true });
       }
-      if (!path.startsWith("/api/")) return send({ error: "Not found" }, 404);
       const token = (req.headers.authorization || "").replace(/^Bearer /, "");
+      // MCP accepts bearer tokens only, never cookies, and refuses browser origins.
+      if (path === "/mcp") {
+        if (req.method !== "POST") {
+          res.setHeader("Allow", "POST");
+          return send({ error: "Use POST." }, 405);
+        }
+        if (req.headers.origin)
+          return send({ error: "Browser origins are not accepted." }, 403);
+        const role = Object.keys(roles).find(
+          (k) => roles[k]?.length >= 24 && equal(token, roles[k]),
+        );
+        if (!role) {
+          res.setHeader("WWW-Authenticate", "Bearer");
+          return send({ error: "Access denied. Send a workspace token." }, 401);
+        }
+        let raw = "";
+        req.setEncoding("utf8");
+        for await (const part of req) {
+          raw += part;
+          assert(raw.length <= 50000, "Request too large.");
+        }
+        let message;
+        try {
+          message = JSON.parse(raw);
+        } catch {
+          return send(
+            {
+              jsonrpc: "2.0",
+              id: null,
+              error: { code: -32700, message: "Parse error." },
+            },
+            400,
+          );
+        }
+        const result = await agentTools(message, role);
+        if (!result) {
+          res.writeHead(202);
+          return res.end();
+        }
+        return send(result);
+      }
+      if (!path.startsWith("/api/")) return send({ error: "Not found" }, 404);
       const cookie =
         (req.headers.cookie || "")
           .split("; ")
@@ -136,6 +189,26 @@ export async function createApp(db, env) {
             "WHERE status <> 'dismissed' ORDER BY created DESC LIMIT 500",
           )
         ).map((r) => ({ ...JSON.parse(r.payload), review: r.status }));
+        // Pending matches carry a source excerpt so reviewers can check the quote in context.
+        const catalogNow = await store.catalog();
+        const waiting = matches.filter((m) => m.review === "pending");
+        const texts = new Map(
+          (
+            await db.query(
+              "SELECT id, payload FROM stories WHERE id = ANY($1)",
+              [waiting.map((m) => m.storyId)],
+            )
+          ).rows.map((r) => [r.id, JSON.parse(r.payload).text]),
+        );
+        for (const m of waiting) {
+          const cap = catalogNow.find((c) => c.id === m.capId);
+          const text = texts.get(m.storyId);
+          if (text)
+            m.excerpt = excerpt(text, [
+              ...(m.hits || []),
+              ...(cap ? [cap.capability, ...cap.terms.split(",")] : []),
+            ]);
+        }
         const feedback = await store.all("feedback");
         const signals = feedback
           .filter((r) => r.id.startsWith("signal:"))
@@ -151,7 +224,11 @@ export async function createApp(db, env) {
             name,
             fields,
             help,
-            model: models.includes(id),
+            model: ai.includes(id),
+            generates: models.includes(id),
+            embeds: embedders.includes(id),
+            ticket: ticketSystems.includes(id),
+            scans: !ai.includes(id) && id !== "webhook",
             connected: !!conns[id],
             values:
               role === "admin"
@@ -173,14 +250,35 @@ export async function createApp(db, env) {
           const { title, url, source, id } = JSON.parse(r.payload);
           return { title, url, source, id };
         });
+        const digestSettings = await store.digestOptions();
         return send({
           role,
+          digest: await store.latestDigest(),
+          suggestions: role === "admin" ? await store.suggestions() : [],
+          evals: role === "admin" ? await store.evals() : [],
+          digestSettings:
+            role === "admin"
+              ? {
+                  enabled: digestSettings.enabled,
+                  day: digestSettings.day,
+                  webhookHost: digestSettings.webhook
+                    ? new URL(digestSettings.webhook).hostname
+                    : "",
+                }
+              : null,
           options,
           catalog: await store.catalog(),
           matches,
           signals,
           votes,
           available,
+          ticketTargets:
+            role === "viewer"
+              ? []
+              : (await store.ticketTargets()).map((id) => ({
+                  id,
+                  name: services[id][0],
+                })),
           history,
           stories,
         });
@@ -192,9 +290,12 @@ export async function createApp(db, env) {
         return send({ error: "JSON POST required." }, 405);
       if (
         role !== "admin" &&
+        path !== "/api/ask" &&
         !(
           role === "editor" &&
-          ["/api/signal", "/api/vote", "/api/review"].includes(path)
+          ["/api/signal", "/api/vote", "/api/review", "/api/ticket"].includes(
+            path,
+          )
         )
       )
         return send({ error: "This action requires additional access." }, 403);
@@ -226,7 +327,14 @@ export async function createApp(db, env) {
             Number.isInteger(b.hour) && b.hour >= 0 && b.hour < 24,
             "Choose an hour from 0 to 23 UTC.",
           );
+          const embedder = b.embedder ?? opts.embedder ?? "off";
+          assert(
+            embedder === "off" ||
+              (embedders.includes(embedder) && conns[embedder]),
+            "Connect the embedding provider first.",
+          );
           Object.assign(opts, {
+            embedder,
             provider: b.provider,
             reviewer: b.provider === "rules" ? "rules" : b.reviewer,
             hour: b.hour,
@@ -279,9 +387,9 @@ export async function createApp(db, env) {
         const conns = await store.connections();
         if (b.remove) {
           const opts = await store.options();
-          if ([opts.provider, opts.reviewer].includes(id))
+          if ([opts.provider, opts.reviewer, opts.embedder].includes(id))
             throw new Problem(
-              "Switch to keyword matching before disconnecting the active model.",
+              "Switch to keyword matching or turn off the prefilter before disconnecting this service.",
             );
           delete conns[id];
           await store.put("connections", conns);
@@ -299,7 +407,10 @@ export async function createApp(db, env) {
           "Missing " + missing(id, settings).join(", "),
         );
         let message;
-        if (models.includes(id)) {
+        if (id === "voyage") {
+          await embed(id, settings, ["Connection test"]);
+          message = "Embedding model responded.";
+        } else if (models.includes(id)) {
           const result = await generate(
             id,
             settings,
@@ -308,50 +419,101 @@ export async function createApp(db, env) {
           );
           assert(result?.ok === true, "Unexpected model reply.");
           message = "Model responded.";
+        } else if (id === "webhook") {
+          await postPublic(settings.TICKET_WEBHOOK, {
+            type: "test",
+            title: "Opportunity Map connection test",
+            body: "Ignore this test. Real payloads have type opportunity.",
+          });
+          message = "Test payload delivered.";
         } else {
           const results = await collect(id, settings);
-          message = "Read " + results.length + " items.";
+          message =
+            "Read " +
+            results.length +
+            " items." +
+            (ticketSources.includes(id) && settings.SCAN === "off"
+              ? " Scanning is off; this system only receives issues."
+              : "");
         }
         conns[id] = next;
         await store.put("connections", conns);
         return send({ message });
       }
       if (path === "/api/run") return send(await store.run());
-      if (path === "/api/review") {
-        assert(
-          ["accepted", "dismissed"].includes(b.status),
-          "Select a review status.",
-        );
-        await db.query("UPDATE matches SET status=$1 WHERE id=$2", [
-          b.status,
-          id,
-        ]);
-        await store.log(role + " marked a match " + b.status);
+      if (path === "/api/eval") {
+        if (b.start) {
+          const { id } = await store.startEval({ size: b.size, reps: b.reps });
+          return send({ id, message: "Evaluation started." });
+        }
+        if (b.export) {
+          const size = b.size ?? 20;
+          assert(
+            Number.isInteger(size) && size >= 1 && size <= 50,
+            "Choose 1 to 50 stories.",
+          );
+          return send(await store.evalData(size));
+        }
+        return send(await store.evals(id));
+      }
+      if (path === "/api/suggestions") {
+        if (b.generate) return send(await store.suggest());
+        await store.decide(id, b.decision, role, b.availability);
         return send({ ok: true });
+      }
+      if (path === "/api/digest") {
+        if (b.generate) {
+          const d = await store.digest({ deliver: b.deliver === true });
+          return send({
+            digest: d,
+            message:
+              d.delivered === false
+                ? "Digest saved. Delivery failed; check News inbox & activity."
+                : d.delivered
+                  ? "Digest saved and delivered."
+                  : "Digest saved.",
+          });
+        }
+        const d = await store.digestOptions();
+        assert(
+          Number.isInteger(b.day) && b.day >= 0 && b.day <= 6,
+          "Choose a weekday.",
+        );
+        if (b.removeWebhook) d.webhook = "";
+        else if (typeof b.webhook === "string" && b.webhook.trim()) {
+          const url = clean(b.webhook, 500);
+          assert(
+            /^https:\/\/[a-z0-9.-]+(\/|$)/i.test(url),
+            "Use an HTTPS webhook URL.",
+          );
+          d.webhook = url;
+        }
+        Object.assign(d, { enabled: !!b.enabled, day: b.day });
+        await store.put("digest", d);
+        return send({ ok: true });
+      }
+      if (path === "/api/review") {
+        return send(
+          await store.review(b.ids ?? id, b.status, b.note || "", role),
+        );
+      }
+      if (path === "/api/ask") return send(await store.ask(b.question, role));
+      if (path === "/api/ticket") {
+        const t = await store.ticket(id, b.system, role);
+        return send({
+          ticket: t,
+          message: t.existing
+            ? "Already created: " + t.key
+            : services[b.system][0] +
+              (t.url ? " issue " + t.key + " created." : " webhook delivered."),
+        });
       }
       if (path === "/api/signal") {
         if (b.remove) {
           await db.query("DELETE FROM feedback WHERE id=$1", ["signal:" + id]);
           return send({ ok: true });
         }
-        assert(
-          ["link", "feed", "keyword", "topic"].includes(b.kind),
-          "Invalid signal type.",
-        );
-        const item = {
-          id: randomUUID(),
-          kind: b.kind,
-          value: clean(b.value, 2000),
-          note: String(b.note || "").slice(0, 500),
-          watch: String(b.watch || "").slice(0, 30),
-        };
-        if (["link", "feed"].includes(item.kind))
-          assert(/^https:\/\//i.test(item.value), "Use an HTTPS URL.");
-        await db.query("INSERT INTO feedback(id,payload) VALUES($1,$2)", [
-          "signal:" + item.id,
-          JSON.stringify(item),
-        ]);
-        return send({ item });
+        return send({ item: await store.signal(b) });
       }
       if (path === "/api/vote") {
         assert(

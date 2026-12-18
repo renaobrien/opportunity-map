@@ -952,6 +952,27 @@ window.startMap = function (DATA, workspace) {
       " · opportunity</span></button>"
     );
   }
+  function tileRising(c) {
+    var last = (c.signals || []).slice().sort(function (a, b) {
+      return a.date < b.date ? 1 : -1;
+    })[0];
+    return (
+      '<button class="tile" data-rise="' +
+      esc(c.id) +
+      '"><span class="pill prise"><i></i>Rising · ' +
+      delta(c) +
+      ' this week</span><span class="hd">' +
+      esc(c.name) +
+      '</span><span class="sm">' +
+      esc(velocityLabel(c)) +
+      (last ? ". Latest: " + esc(last.title) : "") +
+      '</span><span class="ft">' +
+      esc(c.product) +
+      " · " +
+      spark(c.weeks, 48, 12) +
+      "</span></button>"
+    );
+  }
   function tileDrift(u) {
     var c = CAPS[u.capability_id] || {};
     return (
@@ -1019,9 +1040,94 @@ window.startMap = function (DATA, workspace) {
         : c;
     });
   }
+  // Velocity: mentions per week for the eight weeks ending at the anchor date.
+  // Live workspaces anchor on today; snapshots on their as-of date.
+  var PM_SORT = "mentions";
+  function dayNum(d) {
+    return Math.floor(
+      Date.parse(String(d).slice(0, 10) + "T00:00:00Z") / 864e5,
+    );
+  }
+  function anchorDay() {
+    var latest = (DAYS[0] || {}).date;
+    return dayNum(
+      DATA.anchor || (DATA.priority || {}).as_of || latest || "1970-01-01",
+    );
+  }
+  function withVelocity(cs) {
+    var end = anchorDay();
+    return cs.map(function (c) {
+      var weeks = [0, 0, 0, 0, 0, 0, 0, 0];
+      (c.signals || []).forEach(function (s) {
+        var k = Math.floor((end - dayNum(s.date)) / 7);
+        if (k >= 0 && k < 8) weeks[7 - k]++;
+      });
+      return Object.assign({}, c, {
+        weeks: weeks,
+        week: weeks[7],
+        prior: weeks[6],
+        velocity: weeks[7] - weeks[6],
+      });
+    });
+  }
+  function byMomentum(a, b) {
+    return b.velocity - a.velocity || b.week - a.week || b.score - a.score;
+  }
+  function spark(weeks, w, h) {
+    var mx = Math.max.apply(null, weeks.concat([1])),
+      bw = w / weeks.length;
+    return (
+      '<svg class="spark" viewBox="0 0 ' +
+      w +
+      " " +
+      h +
+      '" width="' +
+      w +
+      '" height="' +
+      h +
+      '" aria-hidden="true">' +
+      weeks
+        .map(function (v, i) {
+          var bh = v ? Math.max(2, (v / mx) * h) : 1;
+          return (
+            '<rect x="' +
+            (i * bw + 1) +
+            '" y="' +
+            (h - bh) +
+            '" width="' +
+            (bw - 2) +
+            '" height="' +
+            bh +
+            '"' +
+            (i === weeks.length - 1 ? ' class="now"' : "") +
+            "></rect>"
+          );
+        })
+        .join("") +
+      "</svg>"
+    );
+  }
+  function delta(c) {
+    var v = c.velocity;
+    return (
+      '<span class="dv ' +
+      (v > 0 ? "up" : v < 0 ? "down" : "flat") +
+      '" title="' +
+      c.week +
+      " in the last 7 days, " +
+      c.prior +
+      ' in the 7 days before">' +
+      (v > 0 ? "+" + v : v < 0 ? "−" + -v : "0") +
+      "</span>"
+    );
+  }
+  function velocityLabel(c) {
+    return c.week + " this week · " + c.prior + " the week before";
+  }
   function drawPriority() {
-    var cs = prioCaps(),
+    var cs = withVelocity(prioCaps()),
       el = $("pm");
+    if (PM_SORT === "momentum") cs.sort(byMomentum);
     if (!cs.length) {
       el.innerHTML =
         '<p class="empty-h">No matches yet. Add a capability and a news source in Workspace, then run a scan.</p>';
@@ -1036,7 +1142,7 @@ window.startMap = function (DATA, workspace) {
     );
     el.innerHTML = "";
     $("pmList").innerHTML =
-      '<table class="pmt"><thead><tr><th>#</th><th>Capability</th><th class="pbar-h"></th><th>Status</th><th>Mentions</th></tr></thead><tbody>' +
+      '<table class="pmt"><thead><tr><th>#</th><th>Capability</th><th class="pbar-h"></th><th>Status</th><th>Mentions</th><th class="vel-h">7 days</th></tr></thead><tbody>' +
       cs
         .slice(0, 10)
         .map(function (c, i) {
@@ -1064,11 +1170,23 @@ window.startMap = function (DATA, workspace) {
             esc(READY[c.readiness]) +
             "</td><td>" +
             c.signals.length +
+            '</td><td class="vel" aria-label="' +
+            esc(velocityLabel(c)) +
+            '">' +
+            spark(c.weeks, 48, 16) +
+            delta(c) +
             "</td></tr>"
           );
         })
         .join("") +
       "</tbody></table>";
+    each("[data-pmsort]", function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.pmsort === PM_SORT));
+      b.onclick = function () {
+        PM_SORT = b.dataset.pmsort;
+        drawPriority();
+      };
+    });
     each("[data-pc]", function (b) {
       b.onclick = function () {
         openDrawer(drawerPriority(b.dataset.pc));
@@ -1079,7 +1197,7 @@ window.startMap = function (DATA, workspace) {
     });
   }
   function drawerPriority(id) {
-    var c = prioCaps().filter(function (x) {
+    var c = withVelocity(prioCaps()).filter(function (x) {
       return x.id === id;
     })[0];
     if (!c) return "";
@@ -1093,8 +1211,19 @@ window.startMap = function (DATA, workspace) {
       "</b><span>" +
       esc(c.id) +
       "</span></div>" +
+      '<div class="velo"><h4>Last 8 weeks</h4>' +
+      spark(c.weeks, 240, 48) +
+      "<p>" +
+      esc(velocityLabel(c)) +
+      " " +
+      delta(c) +
+      "</p></div>" +
       '<div><h4>Mentions</h4><div class="meet">' +
       c.signals
+        .slice()
+        .sort(function (a, b) {
+          return a.date < b.date ? 1 : -1;
+        })
         .map(function (s) {
           return (
             '<div class="m"><span class="st2">' +
@@ -1167,9 +1296,13 @@ window.startMap = function (DATA, workspace) {
         }).length,
         "New features needed",
       ]);
-    $("asOf").textContent = DATA.manual
-      ? "Ranked by mentions · all dates"
-      : "Ranked by score · " + fmt(DATA.priority?.as_of || DAYS[0].date);
+    $("asOf").innerHTML =
+      'Ranked by <button type="button" class="pmsort" data-pmsort="mentions">' +
+      (DATA.manual ? "mentions" : "score") +
+      '</button> · <button type="button" class="pmsort" data-pmsort="momentum">momentum</button>' +
+      (DATA.manual
+        ? ""
+        : " · " + esc(fmt(DATA.priority?.as_of || DAYS[0].date)));
     document.querySelectorAll(".charts").forEach(function (el) {
       el.hidden = !ECO;
     });
@@ -1421,10 +1554,18 @@ window.startMap = function (DATA, workspace) {
         );
       })
       .slice(0, 3);
-    var tiles = hits
-      .map(tileEvent)
+    // Rising capabilities lead, then today's events and opportunities.
+    var rising = withVelocity(prioCaps())
+      .filter(function (c) {
+        return c.velocity > 0;
+      })
+      .sort(byMomentum)
+      .slice(0, 3);
+    var tiles = rising
+      .map(tileRising)
+      .concat(hits.map(tileEvent))
       .concat(ch.map(tileDrift))
-      .concat(topOps.map(tileOpp));
+      .concat(topOps.slice(0, Math.max(0, 3 - rising.length)).map(tileOpp));
     $("look").innerHTML =
       tiles.join("") || '<p class="empty-h">Nothing yet.</p>';
   }
@@ -2741,6 +2882,80 @@ window.startMap = function (DATA, workspace) {
       dayOf(it).date,
     );
   }
+  // Issues created from this opportunity, and buttons for connected ticket systems.
+  var TICKET_NAMES = {
+    github: "GitHub",
+    linear: "Linear",
+    jira: "Jira",
+    asana: "Asana",
+    webhook: "Webhook",
+  };
+  function ticketBlock(o) {
+    var made = o.tickets || [],
+      todo = (workspace.ticketTargets || []).filter(function (t) {
+        return !made.some(function (m) {
+          return m.system === t.id;
+        });
+      });
+    if (!made.length && !todo.length) return "";
+    return (
+      '<div class="ticket"><span>Issues</span>' +
+      made
+        .map(function (t) {
+          var name = TICKET_NAMES[t.system] || t.system;
+          return t.url
+            ? '<a href="' +
+                esc(t.url) +
+                '" target="_blank" rel="noopener">' +
+                esc(name + " " + t.key) +
+                " ↗</a>"
+            : '<span class="sent">' + esc(name) + " · sent</span>";
+        })
+        .join("") +
+      todo
+        .map(function (t) {
+          return (
+            '<button class="btn" data-ticket="' +
+            esc(o.id) +
+            '" data-system="' +
+            esc(t.id) +
+            '">Create in ' +
+            esc(t.name) +
+            "</button>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
+  async function makeTicket(b) {
+    b.disabled = true;
+    b.textContent = "Creating…";
+    var t = await workspace.createTicket(b.dataset.ticket, b.dataset.system);
+    if (!t) {
+      b.disabled = false;
+      b.textContent = "Try again";
+      return;
+    }
+    DAYS.forEach(function (d) {
+      (d.items || []).forEach(function (it) {
+        (it.opportunities || []).forEach(function (o) {
+          if (o.id === b.dataset.ticket)
+            o.tickets = (o.tickets || []).concat([t]);
+        });
+      });
+    });
+    var opened = Array.from(
+      document.querySelectorAll(".card>details[open]"),
+    ).map(function (d) {
+      return d.parentElement.id;
+    });
+    _cache.key = "";
+    render();
+    opened.forEach(function (id) {
+      if ($(id)) $(id).querySelector("details").open = true;
+    });
+  }
   function card(o, it) {
     var my = team.votes.local[o.id] || 0;
     var checked = o.check === "confirmed",
@@ -2822,6 +3037,7 @@ window.startMap = function (DATA, workspace) {
         })
         .join("") +
       "</div>" +
+      ticketBlock(o) +
       '<div class="how">' +
       esc(o.how) +
       "</div>" +
@@ -3778,6 +3994,11 @@ window.startMap = function (DATA, workspace) {
         openDrawer(drawerDrift(b.dataset.drift));
       };
     });
+    each("[data-rise]", function (b) {
+      b.onclick = function () {
+        openDrawer(drawerPriority(b.dataset.rise));
+      };
+    });
     each("[data-cap]", function (b) {
       b.onclick = function (e) {
         e.preventDefault();
@@ -3805,6 +4026,11 @@ window.startMap = function (DATA, workspace) {
       each(".vote", function (v) {
         v.hidden = true;
       });
+    each("[data-ticket]", function (b) {
+      b.onclick = function () {
+        makeTicket(b);
+      };
+    });
     each('[data-act="up"],[data-act="down"]', function (b) {
       b.onclick = function () {
         vote(b.dataset.op, b.dataset.act === "up" ? 1 : -1);
@@ -3913,6 +4139,97 @@ window.startMap = function (DATA, workspace) {
     opened.forEach(function (id) {
       if ($(id)) $(id).querySelector("details").open = true;
     });
+  }
+  // Ask the map: answers come from the server, cite accepted matches, and never run in demos.
+  function drawAnswer(r) {
+    var num = {};
+    r.sources.forEach(function (m, i) {
+      num[m.id] = i + 1;
+    });
+    var cite = function (ids) {
+      return ids
+        .filter(function (id) {
+          return num[id];
+        })
+        .map(function (id) {
+          return (
+            '<a href="#ask-src-' +
+            num[id] +
+            '" class="cite">[' +
+            num[id] +
+            "]</a>"
+          );
+        })
+        .join("");
+    };
+    return (
+      (r.answer ? '<p class="ask-a">' + esc(r.answer) + "</p>" : "") +
+      (r.points.length
+        ? '<ul class="ask-p">' +
+          r.points
+            .map(function (p) {
+              return "<li>" + esc(p.text) + " " + cite(p.match_ids) + "</li>";
+            })
+            .join("") +
+          "</ul>"
+        : "") +
+      (r.note ? '<p class="ask-meta">' + esc(r.note) + "</p>" : "") +
+      '<p class="ask-meta">' +
+      (r.provider ? "Answered by " + esc(r.provider) + " from " : "Showing ") +
+      r.considered +
+      " of " +
+      r.accepted +
+      " accepted matches, chosen by " +
+      (r.mode === "meaning" ? "meaning" : "matching words") +
+      (r.provider ? ". Check the sources before acting." : ".") +
+      "</p>" +
+      (r.sources.length
+        ? "<h4>" +
+          (r.points.length ? "Sources" : "Most relevant matches") +
+          '</h4><ol class="ask-s">' +
+          r.sources
+            .map(function (m, i) {
+              return (
+                '<li id="ask-src-' +
+                (i + 1) +
+                '"><b>' +
+                (m.url
+                  ? '<a href="' +
+                    esc(m.url) +
+                    '" target="_blank" rel="noopener">' +
+                    esc(m.application) +
+                    "</a>"
+                  : esc(m.application)) +
+                "</b><span>" +
+                esc(m.product + " / " + m.capability) +
+                " · " +
+                esc(fmt(m.date)) +
+                " · " +
+                esc(m.source || "") +
+                "</span>" +
+                (m.quote ? "<q>" + esc(m.quote) + "</q>" : "") +
+                "</li>"
+              );
+            })
+            .join("") +
+          "</ol>"
+        : "")
+    );
+  }
+  if ($("ask") && workspace.ask) {
+    $("ask").hidden = false;
+    $("ask").onsubmit = async function (e) {
+      e.preventDefault();
+      var q = $("askQ").value.trim();
+      if (q.length < 3) return;
+      $("askBtn").disabled = true;
+      $("askOut").innerHTML = '<p class="ask-meta">Reading the evidence…</p>';
+      var r = await workspace.ask(q);
+      $("askBtn").disabled = false;
+      $("askOut").innerHTML = r.error
+        ? '<p class="ask-meta">' + esc(r.error) + "</p>"
+        : drawAnswer(r);
+    };
   }
   DAYS.forEach(function (d, i) {
     var o = document.createElement("option");

@@ -35,6 +35,7 @@
     <section class="dash" id="dash" aria-label="Overview">
       <div id="warn" hidden></div>
       <div class="stats" id="kpis"></div>
+      <form class="panel ask" id="ask" hidden><label for="askQ"><h3>Ask the map</h3></label><div class="ask-row"><input id="askQ" maxlength="500" autocomplete="off" placeholder="Which buyers want temporary access, and why?"><button class="btn primary" id="askBtn">Ask</button></div><div id="askOut" aria-live="polite"></div></form>
       <div class="panel pmap"><div class="prio-title"><h3>Priority map</h3><span id="asOf"></span></div><div id="pm"></div><div id="pmList"></div></div>
       <div class="charts">
         <div class="panel"><h3>Product mentions in the news</h3><div id="chProd"></div></div>

@@ -32,6 +32,10 @@
   const today = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 10);
+  const daysAgo = (n) =>
+    new Date(Date.parse(today + "T00:00:00Z") - n * 864e5)
+      .toISOString()
+      .slice(0, 10);
   const mark =
     '<svg aria-hidden="true" viewBox="0 0 36 36" width="32" height="32"><path fill="currentColor" d="M1 30V17h8v13zm12 0V10h8v20zm12 0V3h8v27z"/><path fill="var(--accent)" d="M1 5h8v8H1z"/></svg>';
   function brand() {
@@ -211,7 +215,8 @@
         application,
         problem,
         buyer,
-        date: today,
+        // Spread over three weeks so the demo shows rising and falling capabilities.
+        date: daysAgo([0, 9, 2, 1, 15, 3, 8, 5][i % 8]),
         url: "",
         source: [
           "Security bulletin",
@@ -225,8 +230,16 @@
   function compile(entries) {
     const days = new Map(),
       caps = new Map(),
-      priorities = new Map();
+      priorities = new Map(),
+      events = new Set();
     for (const row of entries) {
+      // Count each event once per capability, even if older scans stored duplicates.
+      const event = JSON.stringify([
+        row.clusterId || row.storyId || row.id,
+        row.capId || row.capability,
+      ]);
+      if (events.has(event)) continue;
+      events.add(event);
       const {
         id,
         product,
@@ -241,17 +254,21 @@
       } = row;
       if (!days.has(date)) days.set(date, { date, items: [], sources: [] });
       const day = days.get(date);
-      if (!day.sources.some((s) => s.name === source))
-        day.sources.push({
-          name: source,
-          kind: "business_news",
-          status: "ok",
-          publisher: "primary",
-          reason: demo
-            ? "Illustrative source"
-            : "Collected by the monitoring service",
-          address: url,
-        });
+      for (const [name, address] of [
+        [source, url],
+        ...(row.also || []).map((a) => [a.source, a.url]),
+      ])
+        if (!day.sources.some((s) => s.name === name))
+          day.sources.push({
+            name,
+            kind: "business_news",
+            status: "ok",
+            publisher: "primary",
+            reason: demo
+              ? "Illustrative source"
+              : "Collected by the monitoring service",
+            address,
+          });
       const ref = JSON.stringify([product, capability]);
       if (!caps.has(ref)) {
         const code = "C" + (caps.size + 1);
@@ -298,13 +315,17 @@
         evidence: row.quote ? [{ quote: row.quote, found: true }] : [],
         unconfirmed_reasons: [],
         verification: { details: [] },
+        tickets: row.tickets || [],
       };
       day.items.push({
         id,
         title: row.title || problem || source,
         url,
         published: date,
-        sources: [{ source, url }],
+        sources: [
+          { source, url },
+          ...(row.also || []).map((a) => ({ source: a.source, url: a.url })),
+        ],
         severity: {},
         opportunities: [op],
       });
@@ -325,6 +346,7 @@
     if (!days.size) days.set(today, { date: today, items: [], sources: [] });
     return {
       manual: true,
+      anchor: today,
       days: [...days.values()],
       catalog: {
         capabilities: [...caps.values()],
@@ -343,6 +365,11 @@
     };
   }
   const dialog = $("settings");
+  // Panels may set a key handler; it runs only while the dialog is open.
+  let keyHandler = null;
+  document.addEventListener("keydown", (e) => {
+    if (dialog.open && keyHandler) keyHandler(e);
+  });
   function modal(title, html) {
     dialog.innerHTML =
       '<div class="modal-head"><h2 id="dialogTitle">' +
@@ -350,6 +377,7 @@
       '</h2><button type="button" class="x" id="dismiss" aria-label="Close">×</button></div>' +
       html;
     $("dismiss").onclick = () => dialog.close();
+    keyHandler = null;
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
   }
@@ -515,8 +543,8 @@
     modal(
       "Workspace",
       `<div class="guide"><p>Signed in as ${esc(cloud.role)} · ${cloud.options.enabled ? "Daily scan at " + String(cloud.options.hour).padStart(2, "0") + ":00 UTC" : "Schedule off"}</p>
-      ${a ? `<div class="menu">${button("identity", "01 &nbsp; Branding")}${button("catalog", "02 &nbsp; Product catalog · " + cloud.catalog.length)}${button("sourcesMenu", "03 &nbsp; News &amp; sources · " + connected)}${button("agents", "04 &nbsp; Models &amp; schedule")}${button("scan", "Run a scan →", true)}</div>` : ""}
-      ${button("review", "Review matches · " + pending().length)}${button("log", "News inbox &amp; activity")}
+      ${a ? `<div class="menu">${button("identity", "01 &nbsp; Branding")}${button("catalog", "02 &nbsp; Product catalog · " + cloud.catalog.length)}${button("sourcesMenu", "03 &nbsp; Sources &amp; tickets · " + connected)}${button("agents", "04 &nbsp; Models &amp; schedule")}${button("digestSetup", "05 &nbsp; Weekly digest")}${button("suggestPanel", "06 &nbsp; Suggestions · " + (cloud.suggestions || []).length)}${button("evalPanel", "07 &nbsp; Evaluate prompts")}${button("scan", "Run a scan →", true)}</div>` : ""}
+      ${button("review", "Review matches · " + pending().length)}${button("log", "News inbox &amp; activity")}${button("digestView", "Weekly digest")}
       <p id="message" role="status"></p><div class="buttons">${button("help", "Guide")}${button("logout", "Sign out")}${button("done", "View map")}</div></div>`,
     );
     bind("identity", identity);
@@ -524,6 +552,10 @@
     bind("sourcesMenu", () => connectors(false));
     bind("agents", () => connectors(true));
     bind("review", review);
+    bind("digestView", () => digestPanel(false));
+    bind("digestSetup", () => digestPanel(true));
+    bind("suggestPanel", suggestionPanel);
+    bind("evalPanel", () => evalPanel());
     bind("help", guide);
     bind("log", historyPanel);
     bind("logout", async () => {
@@ -597,13 +629,17 @@
       });
     });
   }
+  const menuOf = (items) =>
+    `<div class="menu">${items.map((c) => button("service" + c.id, esc(c.name) + "<span>" + (c.connected ? "Connected" : "Set up →") + "</span>")).join("")}</div>`;
   function connectors(model) {
     const list = cloud.available.filter((c) => c.model === model),
       o = cloud.options;
     const choices = (selected) =>
       [
         ["rules", "Keyword matching"],
-        ...list.filter((c) => c.connected).map((c) => [c.id, c.name]),
+        ...list
+          .filter((c) => c.connected && c.generates)
+          .map((c) => [c.id, c.name]),
       ]
         .map(
           ([key, name]) =>
@@ -611,13 +647,19 @@
         )
         .join("");
     panel(
-      model ? "Models and schedule" : "News and sources",
+      model ? "Models and schedule" : "Sources and ticket systems",
       `
-      <p>${model ? "Keyword matching needs no model. When enabled, AI sends source excerpts and catalog details to the selected providers. Their usage fees may apply." : "Select a connector to test access. Start with an RSS or Atom feed for a key-free scan. Access is read-only."}</p>
-      <div class="menu">${list.map((c) => button("service" + c.id, esc(c.name) + "<span>" + (c.connected ? "Connected" : "Set up →") + "</span>")).join("")}</div>
+      <p>${model ? "Keyword matching needs no model. When enabled, AI sends source excerpts and catalog details to the selected providers. Their usage fees may apply." : "Select a connector to test access. Start with an RSS or Atom feed for a key-free scan. Sources are read-only. Ticket systems write only when someone creates an issue from a match."}</p>
+      ${
+        model
+          ? menuOf(list)
+          : `<h3>Sources</h3>${menuOf(list.filter((c) => !c.ticket))}
+      <h3>Ticket systems</h3><p>Scan issues as customer requests, and create issues from accepted matches on the map. GitHub issues and releases are set up here.</p>${menuOf(list.filter((c) => c.ticket))}`
+      }
       ${
         model
           ? `<form id="scanForm" class="stack-form"><label>Proposer<select name="provider">${choices(o.provider)}</select></label><label>Reviewer<select name="reviewer">${choices(o.reviewer)}</select></label>
+      <label>Semantic prefilter<select name="embedder">${[["off", "Off"], ...list.filter((c) => c.connected && c.embeds).map((c) => [c.id, c.name])].map(([key, name]) => `<option value="${key}" ${key === (o.embedder || "off") ? "selected" : ""}>${name}</option>`).join("")}</select><small>Ranks new stories by meaning so model calls go to the most relevant ones, and sends each story only its closest capabilities. Uses OpenAI, Ollama or Voyage embeddings. Anthropic offers no embeddings, so pair it with one of these.</small></label>
       <label>Daily scan hour in UTC<input type="number" name="hour" min="0" max="23" required value="${o.hour}"></label>
       <label class="schedule"><input type="checkbox" name="enabled" ${o.enabled ? "checked" : ""}> Enable daily scans</label>
       <button class="btn primary">Save monitoring settings</button></form>`
@@ -631,6 +673,7 @@
         r = f.elements.reviewer;
       function sync() {
         r.disabled = p.value === "rules";
+        f.elements.embedder.disabled = p.value === "rules";
         if (!r.disabled && r.value === "rules") r.value = p.value;
       }
       p.onchange = sync;
@@ -642,6 +685,7 @@
             api("options", {
               provider: p.value,
               reviewer: r.value,
+              embedder: f.elements.embedder.value,
               hour: +f.elements.hour.value,
               enabled: f.elements.enabled.checked,
             }),
@@ -658,17 +702,21 @@
         .filter((f) => f !== "OLLAMA_URL")
         .map((f) => {
           const key = f.replace("?", ""),
-            secret = /TOKEN|KEY|SECRET/.test(key);
+            secret = /TOKEN|KEY|SECRET|WEBHOOK/.test(key);
+          if (key === "SCAN")
+            return `<label class="schedule"><input type="checkbox" name="SCAN" ${c.values.SCAN === "off" ? "" : "checked"}> Scan new issues as news</label>`;
           return `<label>${esc(key.replaceAll("_", " "))}${f.endsWith("?") ? " (optional)" : ""}<input name="${key}" type="${secret ? "password" : "text"}" value="${esc(c.values[key])}" placeholder="${secret && c.connected ? "Leave blank to retain secret" : ""}" autocomplete="off"></label>`;
         })
         .join("")}
-      <p>${c.model ? "Testing sends a short model request. Provider fees may apply." : "Testing reads the selected source without adding items to your map."} Secrets are encrypted on the server.</p>
+      <p>${c.model ? "Testing sends a short model request. Provider fees may apply." : c.id === "webhook" ? "Testing posts a test payload to the URL." : "Testing reads the selected source without adding items to your map."} Secrets are encrypted on the server.</p>
       <button class="btn primary">Test and save</button></form>${c.connected ? button("remove", "Disconnect") : ""}`,
     );
     bind("back", () => connectors(c.model));
     $("connectForm").onsubmit = (e) => {
       e.preventDefault();
       const values = Object.fromEntries(new FormData(e.target));
+      if (e.target.elements.SCAN)
+        values.SCAN = e.target.elements.SCAN.checked ? "on" : "off";
       act(
         () => api("connect", { id: c.id, values }),
         (r) => {
@@ -685,25 +733,439 @@
         );
     });
   }
+  // Review queue state survives re-renders: the focused card and the selection.
+  const triage = { focus: 0, selected: new Set(), busy: false };
+  // Wraps catalog phrases in <mark>. Splits the raw text so escaping stays intact.
+  function highlight(text, terms) {
+    const list = [
+      ...new Set(
+        terms.map((t) => String(t).trim()).filter((t) => t.length >= 2),
+      ),
+    ].sort((a, b) => b.length - a.length);
+    if (!list.length) return esc(text);
+    const re = new RegExp(
+      "(" +
+        list.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") +
+        ")",
+      "gi",
+    );
+    return String(text || "")
+      .split(re)
+      .map((part, i) => (i % 2 ? "<mark>" + esc(part) + "</mark>" : esc(part)))
+      .join("");
+  }
   function review() {
+    const queue = pending().sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    const editor = cloud.role !== "viewer";
+    const ids = new Set(queue.map((m) => m.id));
+    triage.selected.forEach((id) => ids.has(id) || triage.selected.delete(id));
+    triage.focus = Math.max(0, Math.min(triage.focus, queue.length - 1));
+    const termsFor = (m) => {
+      const cap = cloud.catalog.find((c) => c.id === m.capId);
+      return [
+        ...(m.hits || []),
+        ...(cap ? [cap.capability, ...cap.terms.split(",")] : []),
+      ];
+    };
+    const strength = (m) =>
+      m.score == null
+        ? ""
+        : `<span class="strength" title="${m.scoreSource === "model" ? "Reviewer strength, 1 to 5" : "Matched catalog terms"}">${m.scoreSource === "model" ? "Strength " + m.score + "/5" : m.score + (m.score === 1 ? " term" : " terms")}</span>`;
+    const card = (m, i) => {
+      const terms = termsFor(m);
+      return `<article class="candidate${i === triage.focus ? " focused" : ""}" data-i="${i}">
+      <p>${editor ? `<input type="checkbox" class="pick" id="pick${i}" aria-label="Select this match"${triage.selected.has(m.id) ? " checked" : ""}>` : ""}${esc(m.product)} / ${esc(m.capability)} ${strength(m)}</p>
+      <h3>${esc(m.application)}</h3><blockquote>${highlight(m.quote, terms)}</blockquote><p>${esc(m.reason)}</p>
+      ${m.hits?.length && m.scoreSource === "model" ? `<p class="hits">Matched phrases: ${m.hits.map((h) => `<mark>${esc(h)}</mark>`).join(" ")}</p>` : ""}
+      ${m.excerpt ? `<details class="also excerpt" id="excerpt${i}"><summary>Source excerpt</summary><p>${highlight(m.excerpt, terms)}</p></details>` : ""}
+      ${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" id="open${i}">Open source ↗</a>` : ""}${m.also?.length ? `<details class="also"><summary>Also reported by ${m.also.length} more ${m.also.length === 1 ? "source" : "sources"}</summary>${m.also.map((a) => `<p>${esc(a.source)} · ${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</p>`).join("")}</details>` : ""}${editor ? `<label class="note">Why? Optional. Later scans learn from it.<input id="note${i}" maxlength="300" placeholder="e.g. competitor news, not a customer need"></label><div class="buttons">${button("accept" + i, "Accept", true)}${button("dismiss" + i, "Dismiss")}</div>` : ""}</article>`;
+    };
+    const picked = triage.selected.size;
     panel(
       "Review matches",
-      pending().length
-        ? pending()
-            .map(
-              (
-                m,
-                i,
-              ) => `<article class="candidate"><p>${esc(m.product)} / ${esc(m.capability)}</p><h3>${esc(m.application)}</h3><blockquote>${esc(m.quote)}</blockquote><p>${esc(m.reason)}</p>
-      ${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">Open source ↗</a>` : ""}${cloud.role !== "viewer" ? `<div class="buttons">${button("accept" + i, "Accept", true)}${button("dismiss" + i, "Dismiss")}</div>` : ""}</article>`,
-            )
-            .join("")
+      queue.length
+        ? `<p class="keys">${queue.length} pending · keys: <kbd>j</kbd>/<kbd>k</kbd> move${editor ? " · <kbd>a</kbd> accept · <kbd>d</kbd> dismiss · <kbd>x</kbd> select · <kbd>n</kbd> note" : ""} · <kbd>e</kbd> excerpt · <kbd>o</kbd> open source</p>
+        ${
+          editor
+            ? `<div class="triage"><label><input type="checkbox" id="pickAll"${picked === queue.length ? " checked" : ""}> Select all</label>
+          <label class="note">Note for selected <input id="bulkNote" maxlength="300" placeholder="Optional"></label>
+          <div class="buttons">${button("bulkAccept", "Accept " + picked + " selected", true)}${button("bulkDismiss", "Dismiss " + picked + " selected")}</div></div>`
+            : ""
+        }` + queue.map(card).join("")
         : "<p>No pending matches. Run a scan or review the news inbox.</p>",
     );
-    pending().forEach((m, i) =>
-      ["accepted", "dismissed"].forEach((status, j) =>
-        bind((j ? "dismiss" : "accept") + i, () =>
-          act(() => api("review", { id: m.id, status }), review),
+    if (!queue.length) return;
+    const cards = [...dialog.querySelectorAll("article.candidate")];
+    const setFocus = (i, scroll = true) => {
+      triage.focus = Math.max(0, Math.min(i, queue.length - 1));
+      cards.forEach((c, j) =>
+        c.classList.toggle("focused", j === triage.focus),
+      );
+      if (scroll) cards[triage.focus].scrollIntoView({ block: "nearest" });
+    };
+    cards.forEach((c, i) =>
+      c.addEventListener("click", () => setFocus(i, false)),
+    );
+    if (triage.focus) setFocus(triage.focus);
+    async function decide(list, status, note) {
+      const msg = $("message");
+      msg.textContent = "Saving…";
+      triage.busy = true;
+      dialog.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      try {
+        const r = await api(
+          "review",
+          list.length === 1
+            ? { id: list[0], status, note }
+            : { ids: list, status, note },
+        );
+        // Update locally: the map reloads when the panel closes.
+        cloud.matches = cloud.matches
+          .map((m) => (list.includes(m.id) ? { ...m, review: status } : m))
+          .filter((m) => m.review !== "dismissed");
+        list.forEach((id) => triage.selected.delete(id));
+        review();
+        $("message").textContent =
+          (status === "accepted" ? "Accepted " : "Dismissed ") +
+          r.reviewed +
+          (r.reviewed === 1 ? " match." : " matches.");
+      } catch (e) {
+        msg.textContent = e.message;
+        dialog.querySelectorAll("button").forEach((b) => (b.disabled = false));
+      } finally {
+        triage.busy = false;
+      }
+    }
+    const one = (i, status) =>
+      decide([queue[i].id], status, $("note" + i)?.value.trim() || "");
+    if (editor) {
+      queue.forEach((m, i) => {
+        bind("accept" + i, () => one(i, "accepted"));
+        bind("dismiss" + i, () => one(i, "dismissed"));
+        $("pick" + i).onchange = (e) => {
+          e.target.checked
+            ? triage.selected.add(m.id)
+            : triage.selected.delete(m.id);
+          review();
+        };
+      });
+      $("pickAll").onchange = (e) => {
+        queue.forEach((m) =>
+          e.target.checked
+            ? triage.selected.add(m.id)
+            : triage.selected.delete(m.id),
+        );
+        review();
+      };
+      ["bulkAccept", "bulkDismiss"].forEach((id) => {
+        $(id).disabled = !picked;
+        bind(id, () =>
+          decide(
+            [...triage.selected],
+            id === "bulkAccept" ? "accepted" : "dismissed",
+            $("bulkNote").value.trim(),
+          ),
+        );
+      });
+    }
+    keyHandler = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
+        if (e.key === "Escape" && e.target.type !== "checkbox") {
+          e.preventDefault();
+          e.target.blur();
+        }
+        return;
+      }
+      const i = triage.focus;
+      const keys = {
+        j: () => setFocus(i + 1),
+        ArrowDown: () => setFocus(i + 1),
+        k: () => setFocus(i - 1),
+        ArrowUp: () => setFocus(i - 1),
+        e: () => {
+          const d = $("excerpt" + i);
+          if (d) d.open = !d.open;
+        },
+        o: () => $("open" + i)?.click(),
+        ...(editor
+          ? {
+              a: () => one(i, "accepted"),
+              d: () => one(i, "dismissed"),
+              x: () => $("pick" + i).click(),
+              n: () => $("note" + i).focus(),
+            }
+          : {}),
+      };
+      if (!keys[e.key] || triage.busy) return;
+      e.preventDefault();
+      keys[e.key]();
+    };
+  }
+  function digestView(d) {
+    if (!d)
+      return "<p>No digest yet. An admin can generate one under Workspace → Weekly digest.</p>";
+    const f = d.facts,
+      n = d.narrative,
+      evidence = new Map([...f.strongest, ...f.waiting].map((m) => [m.id, m]));
+    const link = (m) =>
+      m.url
+        ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.source || "Source")}</a>`
+        : esc(m.source || "");
+    const avail = {
+      covered: "exists",
+      roadmap: "on roadmap",
+      gap: "not built",
+    };
+    const change = (r) => {
+      const v = r.mentions - r.previous_period;
+      return (v > 0 ? "+" : "") + v + " vs prior week";
+    };
+    return `<article class="digest">
+      <h3>${esc(n?.headline || "Week ending " + f.period.end)}</h3>
+      <p class="digest-meta">${esc(f.period.start)} to ${esc(f.period.end)} · ${f.counts.accepted_events} accepted ${f.counts.accepted_events === 1 ? "event" : "events"} from ${f.counts.reports} ${f.counts.reports === 1 ? "report" : "reports"} · ${f.counts.stories_collected} ${f.counts.stories_collected === 1 ? "story" : "stories"} collected · ${f.counts.awaiting_review} awaiting review</p>
+      ${n?.summary ? `<p>${esc(n.summary)}</p>` : ""}
+      ${
+        n?.highlights?.length
+          ? `<h4>Highlights</h4><ul>${n.highlights
+              .map(
+                (h) =>
+                  `<li>${esc(h.text)} <span class="cites">${h.match_ids
+                    .map((id) => evidence.get(id))
+                    .filter(Boolean)
+                    .map(link)
+                    .join(", ")}</span></li>`,
+              )
+              .join("")}</ul>`
+          : ""
+      }
+      ${f.top.length ? `<h4>Top capabilities</h4><ul>${f.top.map((r) => `<li>${esc(r.product)} / ${esc(r.capability)}: ${r.mentions} · ${change(r)} · ${avail[r.availability] || esc(r.availability)}</li>`).join("")}</ul>` : ""}
+      ${f.strongest.length ? `<h4>Strongest evidence</h4><ul>${f.strongest.map((m) => `<li>${esc(m.application)} · ${esc(m.product)} / ${esc(m.capability)}${m.score ? " · strength " + m.score + "/5" : ""} · ${link(m)}</li>`).join("")}</ul>` : ""}
+      ${f.counts.accepted_events ? "" : "<p>No accepted matches this week.</p>"}
+      ${n ? `<p class="digest-meta">Summary written by ${esc(n.provider)}. Numbers are computed from the workspace. Follow the sources before acting.</p>` : ""}
+    </article>`;
+  }
+  function digestPanel(setup) {
+    const s = cloud.digestSettings;
+    const days = [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ];
+    panel(
+      "Weekly digest",
+      (setup && s
+        ? `<p>Summarizes the past seven days: top and rising capabilities, demand for things on the roadmap or not yet built, and the strongest evidence. With a model connected, it adds a written summary that cites its matches. Runs after the daily scan hour on the chosen day.</p>
+      <form id="digestForm" class="stack-form">
+      <label class="schedule"><input type="checkbox" name="enabled" ${s.enabled ? "checked" : ""}> Send a weekly digest</label>
+      <label>Day (UTC)<select name="day">${days.map((d, i) => `<option value="${i}" ${i === s.day ? "selected" : ""}>${d}</option>`).join("")}</select></label>
+      <label>Webhook URL (optional)<input name="webhook" type="password" autocomplete="off" placeholder="${s.webhookHost ? "Saved for " + esc(s.webhookHost) + ". Leave blank to keep." : "https://hooks.slack.com/services/…"}"><small>Slack incoming webhooks and Discord webhooks are formatted for those apps. Other HTTPS endpoints receive the text and the structured digest as JSON. The digest includes source excerpts.</small></label>
+      <button class="btn primary">Save digest settings</button></form>
+      <div class="buttons">${button("digestNow", "Generate now")}${s.webhookHost ? button("digestSend", "Generate and send") + button("digestUnhook", "Remove webhook") : ""}</div>`
+        : "") + digestView(cloud.digest),
+    );
+    if (!(setup && s)) return;
+    const f = $("digestForm");
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      act(
+        () =>
+          api("digest", {
+            enabled: f.elements.enabled.checked,
+            day: +f.elements.day.value,
+            webhook: f.elements.webhook.value.trim(),
+          }),
+        () => digestPanel(true),
+      );
+    };
+    const generate = (deliver) =>
+      act(
+        () => api("digest", { generate: true, deliver }),
+        (r) => {
+          digestPanel(true);
+          $("message").textContent = r.message;
+        },
+      );
+    bind("digestNow", () => generate(false));
+    bind("digestSend", () => generate(true));
+    bind("digestUnhook", () =>
+      act(
+        () =>
+          api("digest", {
+            removeWebhook: true,
+            enabled: s.enabled,
+            day: s.day,
+          }),
+        () => digestPanel(true),
+      ),
+    );
+  }
+  function suggestionPanel() {
+    const list = cloud.suggestions || [];
+    const groups = [
+      ["new_capability", "New capabilities"],
+      ["add_term", "Phrases to add"],
+      ["remove_term", "Phrases to remove"],
+      ["add_feed", "Feeds to add"],
+      ["add_query", "Searches to add"],
+      ["remove_signal", "Signals to remove"],
+    ];
+    const heading = (sg) =>
+      ({
+        new_capability: esc(sg.capability),
+        add_term: "Add “" + esc(sg.term) + "”",
+        remove_term: "Remove “" + esc(sg.term) + "”",
+        add_feed: "Follow " + esc(sg.term),
+        add_query: "Search “" + esc(sg.term) + "”",
+        remove_signal:
+          "Stop " +
+          (sg.kind === "feed" || sg.kind === "link"
+            ? "reading "
+            : "searching ") +
+          "“" +
+          esc(sg.term) +
+          "”",
+      })[sg.type];
+    const label = (sg) =>
+      sg.type === "new_capability"
+        ? esc(sg.product)
+        : sg.product
+          ? esc(sg.product) + " / " + esc(sg.capability)
+          : sg.type === "add_feed"
+            ? "New source"
+            : "Saved signal";
+    const evidence = (sg) =>
+      sg.evidence?.length
+        ? `<details class="also"><summary>${sg.evidence.length} supporting ${sg.evidence.length === 1 ? "story" : "stories"}</summary>${sg.evidence.map((e) => `<p>${esc(e.source || "")}${e.review ? " · " + esc(e.review) : ""} · ${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title)}</a>` : esc(e.title)}</p>`).join("")}</details>`
+        : "";
+    const card = (sg, i) =>
+      `<article class="candidate"><p>${label(sg)}</p>
+      <h3>${heading(sg)}</h3>
+      ${sg.type === "new_capability" ? `<p>Phrases: ${esc(sg.term)}</p>` : ""}${sg.type === "add_feed" ? `<p>Feed: ${esc(sg.url)}</p>` : ""}<p>${esc(sg.reason)}</p>${evidence(sg)}
+      ${sg.type === "new_capability" ? `<label class="note">Availability<select id="avail${i}"><option value="gap">Needs a new feature</option><option value="roadmap">On the roadmap</option><option value="covered">Exists today</option></select></label>` : ""}
+      <div class="buttons">${button("approve" + i, "Approve", true)}${button("reject" + i, "Reject")}</div></article>`;
+    panel(
+      "Suggestions",
+      `<p>Suggestions come from your reviews. Phrases that mostly lead to dismissed matches are flagged for removal. With a proposer model selected, accepted stories your phrases missed suggest new phrases, and recurring themes in unmatched stories suggest new capabilities. Sites with several accepted events suggest feeds, and saved signals that bring nothing useful are flagged. With Brave Search connected, well-evidenced capabilities suggest new searches. Nothing changes until you approve. Rejected suggestions are not shown again. They also run weekly after a scheduled scan.</p>
+      <div class="buttons">${button("suggestNow", "Find suggestions")}</div>
+      ${
+        list.length
+          ? groups
+              .map(([type, title]) => {
+                const items = list
+                  .map((sg, i) => [sg, i])
+                  .filter(([sg]) => sg.type === type);
+                return items.length
+                  ? `<h3>${title}</h3>` +
+                      items.map(([sg, i]) => card(sg, i)).join("")
+                  : "";
+              })
+              .join("")
+          : "<p>No pending suggestions.</p>"
+      }`,
+    );
+    bind("suggestNow", () =>
+      act(
+        () => api("suggestions", { generate: true }),
+        (r) => {
+          suggestionPanel();
+          $("message").textContent = r.message;
+        },
+      ),
+    );
+    list.forEach((sg, i) =>
+      ["approved", "rejected"].forEach((decision) =>
+        bind((decision === "approved" ? "approve" : "reject") + i, () =>
+          act(
+            () =>
+              api("suggestions", {
+                id: sg.id,
+                decision,
+                availability: $("avail" + i)?.value,
+              }),
+            suggestionPanel,
+          ),
+        ),
+      ),
+    );
+  }
+  function evalPanel(detail) {
+    const runs = cloud.evals || [];
+    const o = cloud.options;
+    const model = o.provider !== "rules";
+    const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
+    const line = (m) =>
+      `precision ${pct(m.precision)} · recall ${pct(m.recall)} · specificity ${pct(m.specificity)}`;
+    const summary = (r, i) =>
+      `<article class="candidate"><p>${esc(new Date(r.started).toLocaleString())} · ${esc(r.config.proposer)} → ${esc(r.config.reviewer)} · prompts ${esc(r.config.prompts)} · ${r.config.stories} stories${r.config.reps > 1 ? " × " + r.config.reps : ""}</p>
+      ${
+        r.status === "running"
+          ? `<h3>Running · ${r.progress[0]} of ${r.progress[1]}</h3>`
+          : r.status === "failed"
+            ? `<h3>Failed</h3><p>${esc(r.error)}</p>`
+            : `<h3>${line(r.metrics)}</h3><p>${r.metrics.pairs} labeled pairs${r.metrics.errors ? ` · <strong>${r.metrics.errors} not scored (errors)</strong>` : ""}${r.config.reps > 1 && r.reps.precision ? ` · precision range ${pct(r.reps.precision.min)}–${pct(r.reps.precision.max)}` : ""}</p>
+      <p>Keyword matching: ${line(r.baselines.keywords)}<br>Always match: precision ${pct(r.baselines.always_match.precision)} (share of accepted pairs)</p>
+      ${button("evalRows" + i, "Show disagreements")}`
+      }</article>`;
+    const rows = (r) => {
+      const wrong = r.rows.filter((x) => x.error || x.label !== x.predicted);
+      return `<h3>Disagreements · ${esc(new Date(r.started).toLocaleString())}</h3>${
+        wrong.length
+          ? wrong
+              .map(
+                (x) =>
+                  `<article class="candidate"><p>${esc(x.capability)}${r.config.reps > 1 ? " · run " + x.rep : ""}</p><h3>${x.error ? "Not scored" : x.label ? "Missed: team accepted" : "Extra: team dismissed"}</h3>
+              <p>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}</p><p>${esc(x.error || x.reason || "The models proposed nothing for this capability.")}</p></article>`,
+              )
+              .join("")
+          : "<p>The models agreed with every review decision.</p>"
+      }`;
+    };
+    panel(
+      "Evaluate prompts",
+      `<p>Checks the proposer and reviewer against your team's review decisions. Each reviewed story runs through the current prompts and models with its full catalog. A match the team accepted should be found; one they dismissed should not. Decisions about the story under test are never shown to the models as examples. Errors are reported separately and not scored.</p>
+      <p>Run it after changing a prompt or model and compare with earlier runs. For prompt edits not yet deployed, use <code>npm run eval</code> locally (see the agents README).</p>
+      ${
+        model
+          ? `<form id="evalForm" class="stack-form"><label>Stories<input type="number" name="size" min="4" max="50" value="20"></label><label>Runs per story<input type="number" name="reps" min="1" max="3" value="1"><small>More runs show how much results vary. Uses up to two model calls per story per run, with your provider's usage fees.</small></label><button class="btn primary">Start evaluation</button></form>`
+          : "<p>Select a proposer and reviewer model under Models and schedule first.</p>"
+      }
+      <div class="buttons">${button("evalRefresh", "Refresh")}</div>
+      ${detail ? rows(detail) : ""}
+      ${runs.map(summary).join("") || "<p>No evaluations yet.</p>"}`,
+    );
+    bind("evalRefresh", () =>
+      act(
+        async () => ({}),
+        () => evalPanel(),
+      ),
+    );
+    const f = $("evalForm");
+    if (f)
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        act(
+          () =>
+            api("eval", {
+              start: true,
+              size: +f.elements.size.value,
+              reps: +f.elements.reps.value,
+            }),
+          (r) => {
+            evalPanel();
+            $("message").textContent = r.message + " Refresh to see progress.";
+          },
+        );
+      };
+    runs.forEach((r, i) =>
+      bind("evalRows" + i, () =>
+        act(
+          () => api("eval", { id: r.id }),
+          (full) => evalPanel(full),
         ),
       ),
     );
@@ -749,6 +1211,26 @@
       download,
       votes: state.votes,
       signals: state.signals,
+      ticketTargets: readonly || demo ? [] : cloud?.ticketTargets || [],
+      ask:
+        cloud && !demo && !snapshot
+          ? async (question) => {
+              try {
+                return await api("ask", { question });
+              } catch (e) {
+                return { error: e.message };
+              }
+            }
+          : null,
+      async createTicket(id, system) {
+        try {
+          const r = await api("ticket", { id, system });
+          return r.ticket;
+        } catch (e) {
+          alert(e.message);
+          return null;
+        }
+      },
       async vote(id, value) {
         try {
           if (!demo) await api("vote", { id, value });

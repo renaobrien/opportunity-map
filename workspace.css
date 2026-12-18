@@ -167,6 +167,13 @@ dialog p {
   margin-left: 3px;
   font-weight: 400;
 }
+.stack-form label small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
 .picker,
 .stack-form input:not([type="color"]),
 .stack-form select,
@@ -675,6 +682,25 @@ body .bar .primary {
 .candidate a {
   font-size: 14px;
 }
+.candidate .strength {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.candidate .note {
+  display: block;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.candidate .note input,
+.candidate .note select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
 #message:empty,
 #signError:empty {
   display: none;
@@ -687,4 +713,90 @@ body .bar .primary {
 }
 dialog .guide p {
   overflow-wrap: anywhere;
+}
+.candidate .also {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.candidate .also p {
+  margin: 4px 0;
+}
+.digest h3 {
+  margin: 0 0 4px;
+}
+.digest h4 {
+  margin: 18px 0 6px;
+  font-size: 14px;
+}
+.digest ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.digest li {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.digest .digest-meta,
+.digest .cites {
+  font-size: 12px;
+  color: var(--muted);
+}
+.candidate .note select {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.candidate {
+  position: relative;
+}
+.candidate.focused::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: -14px;
+  width: 3px;
+  background: var(--accent);
+}
+.candidate .pick,
+.triage input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0 8px 0 0;
+  vertical-align: -3px;
+  accent-color: var(--accent);
+}
+.candidate mark {
+  padding: 0 2px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: inherit;
+}
+.candidate .hits {
+  font-size: 13px;
+}
+.keys {
+  font-size: 13px;
+}
+.keys kbd {
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font: 12px var(--mono, monospace);
+}
+.triage {
+  padding: 12px 0 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.triage .note {
+  display: block;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.triage .note input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
 }
