@@ -167,6 +167,13 @@ dialog p {
   margin-left: 3px;
   font-weight: 400;
 }
+.stack-form label small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
 .picker,
 .stack-form input:not([type="color"]),
 .stack-form select,

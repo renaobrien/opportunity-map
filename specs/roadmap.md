@@ -1,6 +1,6 @@
 # Opportunity Map roadmap spec
 
-Status: Phase 1 in progress. Phases 2 and 3 are proposals.
+Status: Phase 1 shipped. Phase 2 in progress: semantic prefilter shipped. Phase 3 is a proposal.
 
 ## Goals
 
@@ -90,7 +90,7 @@ Status: Phase 1 in progress. Phases 2 and 3 are proposals.
 
 ## Phase 2: agents and AI
 
-- **Semantic prefilter.** Embed stories and capabilities, keep the top-k candidates, then call models only on those. Fixes synonym misses ("SSO" and "single sign-on") and allows a higher `MAX_MODEL_STORIES`.
+- **Semantic prefilter (shipped).** OpenAI, Ollama or Voyage embeddings rank new stories by their closest capability. Keyword hits and stories above `PREFILTER_MIN_SIMILARITY` (default 0.25) pass, highest first, until `MAX_MODEL_STORIES`. Each story gets its `PREFILTER_TOP_K` (default 8) closest capabilities plus keyword hits. Vectors are cached in a `vectors` table keyed by provider, model, kind and text. Embedding failures fall back to arrival order and are logged. Matches store `similarity`.
 - **Cost controls.** Prompt caching for the system prompt and catalog. Batch APIs for scheduled scans.
 - **Story clustering.** Group the same event across sources so one announcement counts once in rankings.
 - **Weekly digest agent.** A cited summary of rising capabilities and the strongest new evidence, delivered through an opt-in outbound webhook.

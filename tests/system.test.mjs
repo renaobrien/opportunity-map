@@ -7,6 +7,7 @@ import { createApp } from "../server.mjs";
 import { feedRows, publicText, collect, safeURL } from "../lib/connectors.mjs";
 import { match, seal, unseal } from "../lib/monitor.mjs";
 import { propose, generate } from "../lib/agents.mjs";
+import { embed, rank, cosine } from "../lib/embed.mjs";
 const cap = {
   id: "cap-1",
   product: "Access",
@@ -153,6 +154,72 @@ test("provider adapters and reviewer reject unsupported evidence", async () => {
     { ok: true },
   );
 });
+test("embedding adapters and semantic ranking", async () => {
+  const e = {
+    OPENAI_API_KEY: random(),
+    VOYAGE_API_KEY: random(),
+    VOYAGE_MODEL: "test",
+    OLLAMA_URL: "https://example.org",
+    OLLAMA_MODEL: "test",
+  };
+  const sent = [];
+  const adapter = async (url, headers, body) => {
+    sent.push([String(url), body]);
+    const vectors = body.input.map((t, i) => [i + 1, 0]);
+    return String(url).includes("/api/embed")
+      ? { embeddings: vectors }
+      : {
+          data: vectors
+            .map((embedding, index) => ({ embedding, index }))
+            .reverse(),
+        };
+  };
+  for (const p of ["openai", "voyage", "ollama"])
+    assert.deepEqual(await embed(p, e, ["a", "b"], "query", adapter), [
+      [1, 0],
+      [2, 0],
+    ]);
+  assert.equal(sent[0][1].model, "text-embedding-3-small");
+  assert.equal(sent[1][1].input_type, "query");
+  assert.equal(
+    (await embed("openai", e, Array(100).fill("x"), "document", adapter))
+      .length,
+    100,
+  );
+  await assert.rejects(
+    embed("openai", e, ["a"], "query", async () => ({ data: [] })),
+    /no usable vectors/,
+  );
+  assert.equal(cosine([1, 0], [0, 1]), 0);
+  const caps = [
+    { id: "a", product: "P", capability: "Access", terms: "guest" },
+    { id: "b", product: "P", capability: "Billing", terms: "invoice" },
+  ];
+  const stories = [
+    { title: "Invoices late", text: "billing" },
+    { title: "Contractor logins", text: "access" },
+  ];
+  const ranked = await rank(
+    stories,
+    caps,
+    async (kind, texts) =>
+      texts.map((t) =>
+        /Access|access/.test(t)
+          ? [1, 0.1]
+          : /Billing|billing/.test(t)
+            ? [0.1, 1]
+            : [0, 0],
+      ),
+    1,
+  );
+  assert.deepEqual(
+    ranked.map((r) => [r.story.title, r.caps[0].cap.id, r.caps.length]),
+    [
+      ["Invoices late", "b", 1],
+      ["Contractor logins", "a", 1],
+    ],
+  );
+});
 test("connector payloads normalize to text and source links", async () => {
   const token = random();
   assert.equal(
@@ -249,12 +316,55 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
   t.after(() => {
     global.fetch = old;
   });
-  global.fetch = async (u, ...args) =>
-    String(u).startsWith("https://api.github.com/")
-      ? Response.json([
-          { title: story.title, body: story.text, html_url: story.url },
-        ])
-      : old(u, ...args);
+  const issues = [
+    { title: story.title, body: story.text, html_url: story.url },
+  ];
+  const calls = { embed: 0, model: 0 };
+  // Related stories embed near the capability; unrelated ones are orthogonal.
+  const vector = (t) => (/earnings/i.test(t) ? [0, 1] : [1, 0.05]);
+  global.fetch = async (u, init = {}) => {
+    const url = String(u),
+      body = init.body ? JSON.parse(init.body) : {};
+    if (url.startsWith("https://api.github.com/")) return Response.json(issues);
+    if (url === "https://api.openai.com/v1/embeddings") {
+      calls.embed += body.input.length;
+      return Response.json({
+        data: body.input.map((t, index) => ({ embedding: vector(t), index })),
+      });
+    }
+    if (url === "https://api.openai.com/v1/responses") {
+      calls.model++;
+      const input = JSON.parse(body.input[0].content);
+      const reply = !input.source
+        ? { ok: true }
+        : input.proposals
+          ? {
+              verdicts: input.proposals.map((p) => ({
+                index: p.index,
+                supported: true,
+                strength: 3,
+                reason: "Direct need",
+              })),
+            }
+          : {
+              opportunities: [
+                {
+                  capability_id: input.catalog[0].id,
+                  application: "Revoke contractor access",
+                  problem: "Access outlives contracts",
+                  buyer: "",
+                  quote: input.source.text.slice(0, 30),
+                },
+              ],
+            };
+      return Response.json({
+        output: [
+          { content: [{ type: "output_text", text: JSON.stringify(reply) }] },
+        ],
+      });
+    }
+    return old(u, init);
+  };
   const token = random();
   assert.equal(
     (
@@ -347,4 +457,72 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
   await store.tick(new Date("2026-01-02T12:00:00Z"));
   await store.tick(new Date("2026-01-02T14:00:00Z"));
   assert.equal((await store.all("jobs")).length, 1);
+  // Model mode with the semantic prefilter.
+  assert.equal(
+    (
+      await req("connect", {
+        id: "openai",
+        values: { OPENAI_MODEL: "test", OPENAI_API_KEY: random() },
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await req("options", {
+        provider: "openai",
+        reviewer: "openai",
+        embedder: "voyage",
+        hour: 10,
+        enabled: false,
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await req("options", {
+        provider: "openai",
+        reviewer: "openai",
+        embedder: "openai",
+        hour: 10,
+        enabled: false,
+      })
+    ).status,
+    200,
+  );
+  issues.push(
+    {
+      title: "Contractors keep logins after offboarding",
+      body: "Former contractors still sign in weeks after their contracts end.",
+      html_url: "https://example.org/contractors",
+    },
+    {
+      title: "Quarterly earnings beat estimates",
+      body: "Revenue grew on strong earnings in the retail segment.",
+      html_url: "https://example.org/earnings",
+    },
+  );
+  calls.model = 0;
+  const scan = await (await req("run", {})).json();
+  assert.equal(scan.added, 1, JSON.stringify(scan));
+  assert.equal(calls.model, 2);
+  const history = (await store.all("activity")).map((h) => h.note);
+  assert(
+    history.some((n) => /Prefilter kept 1 of 2/.test(n)),
+    history.join("\n"),
+  );
+  const fresh = (await (await req("workspace")).json()).matches.find(
+    (m) => m.url === "https://example.org/contractors",
+  );
+  assert.equal(fresh.score, 3);
+  assert(fresh.similarity > 0.9);
+  const embedded = calls.embed;
+  issues.push({
+    title: "Guest passes never expire",
+    body: "Visitors keep building access for months.",
+    html_url: "https://example.org/visitors",
+  });
+  await req("run", {});
+  assert.equal(calls.embed, embedded + 1);
 });

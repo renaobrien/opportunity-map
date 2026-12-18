@@ -7,6 +7,7 @@ The following stages run in order. Keyword mode skips the two model calls.
 | Stage | Implementation | Contract |
 |---|---|---|
 | Collect | [Connectors](../lib/connectors.mjs) | Read configured sources. Normalize title, URL and up to 12,000 characters of text. |
+| Prefilter | [Embeddings](../lib/embed.mjs) | Optional, model mode only. Rank new stories by cosine similarity to the catalog, keep keyword hits and stories above `PREFILTER_MIN_SIMILARITY`, and give each story its closest capabilities. |
 | Match | [Monitor](../lib/monitor.mjs) | Compare case-insensitive phrases against the title and text. Propose up to five matching capabilities per story in keyword mode. |
 | Propose | [Prompt](propose.txt) and [provider adapters](../lib/agents.mjs) | In model mode propose up to three catalog capabilities by ID, each with a verbatim quote. Responses use each provider's JSON schema output. |
 | Verify | [Prompt](verify.txt) | Check each quote and capability ID in code, then request one judgment for all survivors: supported, strength 1 to 5 and a reason. Unsupported proposals are dropped individually. |

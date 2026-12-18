@@ -603,7 +603,9 @@
     const choices = (selected) =>
       [
         ["rules", "Keyword matching"],
-        ...list.filter((c) => c.connected).map((c) => [c.id, c.name]),
+        ...list
+          .filter((c) => c.connected && c.generates)
+          .map((c) => [c.id, c.name]),
       ]
         .map(
           ([key, name]) =>
@@ -618,6 +620,7 @@
       ${
         model
           ? `<form id="scanForm" class="stack-form"><label>Proposer<select name="provider">${choices(o.provider)}</select></label><label>Reviewer<select name="reviewer">${choices(o.reviewer)}</select></label>
+      <label>Semantic prefilter<select name="embedder">${[["off", "Off"], ...list.filter((c) => c.connected && c.embeds).map((c) => [c.id, c.name])].map(([key, name]) => `<option value="${key}" ${key === (o.embedder || "off") ? "selected" : ""}>${name}</option>`).join("")}</select><small>Ranks new stories by meaning so model calls go to the most relevant ones, and sends each story only its closest capabilities. Uses OpenAI, Ollama or Voyage embeddings. Anthropic offers no embeddings, so pair it with one of these.</small></label>
       <label>Daily scan hour in UTC<input type="number" name="hour" min="0" max="23" required value="${o.hour}"></label>
       <label class="schedule"><input type="checkbox" name="enabled" ${o.enabled ? "checked" : ""}> Enable daily scans</label>
       <button class="btn primary">Save monitoring settings</button></form>`
@@ -631,6 +634,7 @@
         r = f.elements.reviewer;
       function sync() {
         r.disabled = p.value === "rules";
+        f.elements.embedder.disabled = p.value === "rules";
         if (!r.disabled && r.value === "rules") r.value = p.value;
       }
       p.onchange = sync;
@@ -642,6 +646,7 @@
             api("options", {
               provider: p.value,
               reviewer: r.value,
+              embedder: f.elements.embedder.value,
               hour: +f.elements.hour.value,
               enabled: f.elements.enabled.checked,
             }),

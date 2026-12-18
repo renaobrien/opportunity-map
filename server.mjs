@@ -8,6 +8,7 @@ import {
   services,
   secret,
   models,
+  ai,
   collect,
   missing,
   Problem,
@@ -15,6 +16,7 @@ import {
 } from "./lib/connectors.mjs";
 import { generate } from "./lib/agents.mjs";
 import { mcp } from "./lib/mcp.mjs";
+import { embed, embedders } from "./lib/embed.mjs";
 // Serve only the browser assets listed here. Configuration secrets and agent code stay on the server.
 const files = {
   "index.html": "text/html",
@@ -194,7 +196,9 @@ export async function createApp(db, env) {
             name,
             fields,
             help,
-            model: models.includes(id),
+            model: ai.includes(id),
+            generates: models.includes(id),
+            embeds: embedders.includes(id),
             connected: !!conns[id],
             values:
               role === "admin"
@@ -269,7 +273,14 @@ export async function createApp(db, env) {
             Number.isInteger(b.hour) && b.hour >= 0 && b.hour < 24,
             "Choose an hour from 0 to 23 UTC.",
           );
+          const embedder = b.embedder ?? opts.embedder ?? "off";
+          assert(
+            embedder === "off" ||
+              (embedders.includes(embedder) && conns[embedder]),
+            "Connect the embedding provider first.",
+          );
           Object.assign(opts, {
+            embedder,
             provider: b.provider,
             reviewer: b.provider === "rules" ? "rules" : b.reviewer,
             hour: b.hour,
@@ -322,9 +333,9 @@ export async function createApp(db, env) {
         const conns = await store.connections();
         if (b.remove) {
           const opts = await store.options();
-          if ([opts.provider, opts.reviewer].includes(id))
+          if ([opts.provider, opts.reviewer, opts.embedder].includes(id))
             throw new Problem(
-              "Switch to keyword matching before disconnecting the active model.",
+              "Switch to keyword matching or turn off the prefilter before disconnecting this service.",
             );
           delete conns[id];
           await store.put("connections", conns);
@@ -342,7 +353,10 @@ export async function createApp(db, env) {
           "Missing " + missing(id, settings).join(", "),
         );
         let message;
-        if (models.includes(id)) {
+        if (id === "voyage") {
+          await embed(id, settings, ["Connection test"]);
+          message = "Embedding model responded.";
+        } else if (models.includes(id)) {
           const result = await generate(
             id,
             settings,
