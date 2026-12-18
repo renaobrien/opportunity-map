@@ -2400,6 +2400,178 @@ button.u:hover {
     display: none;
   }
 }
+/* Velocity: weekly sparklines and week-over-week change */
+.pmsort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+}
+.pmsort[aria-pressed="true"] {
+  color: var(--hero-ink);
+  border-bottom-color: currentColor;
+}
+.pmsort:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.spark rect {
+  fill: var(--hero-muted);
+  opacity: 0.45;
+}
+.spark rect.now {
+  fill: var(--accent);
+  opacity: 1;
+}
+.pmt .vel {
+  white-space: nowrap;
+  text-align: right;
+}
+.pmt th.vel-h {
+  text-align: right;
+}
+.pmt .vel .spark,
+.tile .ft .spark,
+.pill .spark {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.dv {
+  display: inline-block;
+  min-width: 2.2em;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  text-align: right;
+}
+.pmt td span.dv {
+  display: inline-block;
+}
+.dv.up {
+  color: var(--accent);
+  font-weight: 600;
+}
+.dv.down,
+.dv.flat {
+  color: var(--hero-muted);
+}
+.pill.prise {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.pill.prise .dv {
+  min-width: 0;
+  color: inherit;
+}
+.tile .ft .spark {
+  vertical-align: middle;
+}
+.velo .spark {
+  display: block;
+  margin: 8px 0;
+}
+.velo p {
+  margin: 0;
+}
+/* Issues created from an opportunity */
+.ticket {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+.ticket > span:first-child {
+  font: 500 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.ticket .btn {
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+.ticket a,
+.ticket .sent {
+  font-family: var(--mono);
+}
+/* Ask the map */
+.ask {
+  margin-bottom: 16px;
+}
+.ask label h3 {
+  margin-bottom: 8px;
+}
+.ask-row {
+  display: flex;
+  gap: 8px;
+}
+.ask-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--hero-line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--hero-ink);
+  font: 15px var(--sans);
+}
+.ask-a {
+  margin: 14px 0 6px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.ask-p {
+  margin: 6px 0;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+.ask .cite {
+  margin-left: 2px;
+  font: 12px var(--mono);
+  text-decoration: none;
+  color: var(--accent);
+}
+.ask-meta {
+  margin: 8px 0;
+  color: var(--hero-muted);
+  font-size: 12.5px;
+}
+.ask h4 {
+  margin: 14px 0 6px;
+  font: 500 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--hero-muted);
+}
+.ask-s {
+  margin: 0;
+  padding-left: 22px;
+  font-size: 13.5px;
+}
+.ask-s li {
+  margin-bottom: 10px;
+}
+.ask-s span {
+  display: block;
+  color: var(--hero-muted);
+  font-size: 12.5px;
+}
+.ask-s q {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+}
+.ask-s li:target {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
 </style>
   <style>/* Branding, onboarding and workspace dialogs. These rules load after the dashboard styles. */
 :root {
@@ -2569,6 +2741,13 @@ dialog p {
   color: var(--muted);
   margin-left: 3px;
   font-weight: 400;
+}
+.stack-form label small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
 }
 .picker,
 .stack-form input:not([type="color"]),
@@ -3078,6 +3257,25 @@ body .bar .primary {
 .candidate a {
   font-size: 14px;
 }
+.candidate .strength {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.candidate .note {
+  display: block;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.candidate .note input,
+.candidate .note select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
 #message:empty,
 #signError:empty {
   display: none;
@@ -3090,6 +3288,92 @@ body .bar .primary {
 }
 dialog .guide p {
   overflow-wrap: anywhere;
+}
+.candidate .also {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.candidate .also p {
+  margin: 4px 0;
+}
+.digest h3 {
+  margin: 0 0 4px;
+}
+.digest h4 {
+  margin: 18px 0 6px;
+  font-size: 14px;
+}
+.digest ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.digest li {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.digest .digest-meta,
+.digest .cites {
+  font-size: 12px;
+  color: var(--muted);
+}
+.candidate .note select {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.candidate {
+  position: relative;
+}
+.candidate.focused::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: -14px;
+  width: 3px;
+  background: var(--accent);
+}
+.candidate .pick,
+.triage input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0 8px 0 0;
+  vertical-align: -3px;
+  accent-color: var(--accent);
+}
+.candidate mark {
+  padding: 0 2px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: inherit;
+}
+.candidate .hits {
+  font-size: 13px;
+}
+.keys {
+  font-size: 13px;
+}
+.keys kbd {
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font: 12px var(--mono, monospace);
+}
+.triage {
+  padding: 12px 0 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.triage .note {
+  display: block;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.triage .note input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
 }
 </style>
 </head>
@@ -3119,6 +3403,7 @@ dialog .guide p {
     <section class="dash" id="dash" aria-label="Overview">
       <div id="warn" hidden></div>
       <div class="stats" id="kpis"></div>
+      <form class="panel ask" id="ask" hidden><label for="askQ"><h3>Ask the map</h3></label><div class="ask-row"><input id="askQ" maxlength="500" autocomplete="off" placeholder="Which buyers want temporary access, and why?"><button class="btn primary" id="askBtn">Ask</button></div><div id="askOut" aria-live="polite"></div></form>
       <div class="panel pmap"><div class="prio-title"><h3>Priority map</h3><span id="asOf"></span></div><div id="pm"></div><div id="pmList"></div></div>
       <div class="charts">
         <div class="panel"><h3>Product mentions in the news</h3><div id="chProd"></div></div>
@@ -3177,27 +3462,10 @@ window.mapConfig = {
   accent: "#C63D21",
 };
 </script>
-<script>// Render rankings, source evidence and filtered exports from a normalized map.
-// The workspace supplies the data and handles votes and saved signals.
-window.startMap = function (DATA, workspace) {
+<script>// Display labels and fixed tables shared by the map views. No state; loaded before map.js.
+window.MapLabels = (function () {
   "use strict";
 
-  var DAYS = (DATA.days || []).slice().sort(function (a, b) {
-    return a.date < b.date ? 1 : -1;
-  });
-  var CAT = DATA.catalog || { capabilities: [], gaps: [], themes: [] },
-    CONN = DATA.connections || [];
-  var CAPS = {};
-  (CAT.capabilities || []).forEach(function (c) {
-    CAPS[c.id] = c;
-  });
-  var GAPS = {};
-  (CAT.gaps || []).forEach(function (g) {
-    GAPS[g.id] = g;
-  });
-  var THEMES = CAT.themes || [];
-  var ECO = DATA.ecosystem || null,
-    PROD = DATA.product || null;
   // Plain English for each code-set label. KIND3 groups them for the charts and tiles.
   var KIND3 = {
     they_lead: "first",
@@ -3278,10 +3546,6 @@ window.startMap = function (DATA, workspace) {
     announced: "announced, not available",
     not_stated: "",
   };
-  var PRODUCTS = [];
-  (CAT.capabilities || []).forEach(function (c) {
-    if (PRODUCTS.indexOf(c.product) < 0) PRODUCTS.push(c.product);
-  });
   var KIND = {
     product_or_offering: "Product or offering",
     product_initiative: "Product initiative",
@@ -3326,35 +3590,73 @@ window.startMap = function (DATA, workspace) {
     skipped: "Not searched this run",
   };
   var TREND_MIN_DAYS = 7;
-  var st = {
-    ef: {},
-    day: 0,
-    period: "day",
-    view: "home",
-    f: {
-      label: "",
-      kind: "",
-      src: "",
-      theme: "",
-      product: "",
-      checked: false,
-      mine: false,
-      stage: "",
-    },
-    hl: "",
+  var OPPVIEWS = ["opps", "supports", "ready", "features"];
+  var HASH = {
+    home: "overview",
+    eco: "ai-news",
+    opps: "opportunities",
+    caps: "capabilities",
+    sources: "sources",
+    conn: "not-connected",
   };
-  var team = {
-    votes: { local: workspace.votes },
-    flags: {},
-    fits: {},
-    opps: {},
-    me: "local",
-    names: {},
-    canWrite: true,
+  var SHOW = 6;
+  // ---- tabs, filters, chips, exports
+  var TABS = [
+    ["opps", "All opportunities"],
+    ["features", "Feature proposals"],
+  ];
+  var TICKET_NAMES = {
+    github: "GitHub",
+    linear: "Linear",
+    jira: "Jira",
+    asana: "Asana",
+    webhook: "Webhook",
   };
+
+  return {
+    KIND3: KIND3,
+    K3NAME: K3NAME,
+    K3TIP: K3TIP,
+    STATP: STATP,
+    OPPILL: OPPILL,
+    ELAB: ELAB,
+    ETIP: ETIP,
+    ECLS: ECLS,
+    ERANK: ERANK,
+    ETYPE: ETYPE,
+    SHIP: SHIP,
+    KIND: KIND,
+    LAB: LAB,
+    LABTIP: LABTIP,
+    NEXT: NEXT,
+    DEV: DEV,
+    SRCKIND: SRCKIND,
+    SEV: SEV,
+    STATUS: STATUS,
+    TREND_MIN_DAYS: TREND_MIN_DAYS,
+    OPPVIEWS: OPPVIEWS,
+    HASH: HASH,
+    SHOW: SHOW,
+    TABS: TABS,
+    TICKET_NAMES: TICKET_NAMES,
+  };
+})();
+</script>
+<script>// Rendering helpers that hold no map state: text cleanup, charts, sparklines, tiles,
+// receipts and the Ask the map answer. Loaded after map-labels.js and before map.js.
+window.MapParts = (function (L) {
+  "use strict";
   var $ = function (id) {
     return document.getElementById(id);
   };
+  var KIND3 = L.KIND3,
+    K3NAME = L.K3NAME,
+    K3TIP = L.K3TIP,
+    STATP = L.STATP,
+    OPPILL = L.OPPILL,
+    ERANK = L.ERANK,
+    OPPVIEWS = L.OPPVIEWS;
+
   function uniq(a) {
     return a
       .filter(function (x, i) {
@@ -3410,14 +3712,6 @@ window.startMap = function (DATA, workspace) {
       },
     );
   }
-  document.addEventListener("input", function (e) {
-    var t = e.target;
-    if (t && t.dataset && t.dataset.fl) applyFilter(t.dataset.fl);
-  });
-  document.addEventListener("change", function (e) {
-    var t = e.target;
-    if (t && t.dataset && t.dataset.fl) applyFilter(t.dataset.fl);
-  });
   // Display text: no markdown marks or dashes from source text. The saved quote stays exact for the checks.
   function clean(s) {
     return /^https?:/.test(s)
@@ -3463,7 +3757,6 @@ window.startMap = function (DATA, workspace) {
       f[k] = typeof f[k] === "boolean" ? false : "";
     });
   }
-
   function applyTheme(t) {
     t = t || document.documentElement.getAttribute("data-theme");
     if (t) document.documentElement.setAttribute("data-theme", t);
@@ -3472,6 +3765,723 @@ window.startMap = function (DATA, workspace) {
       : matchMedia("(prefers-color-scheme: dark)").matches;
     $("theme").textContent = dark ? "Light" : "Dark";
   }
+  function fitOf(o) {
+    var d = (o.verification && o.verification.details) || [];
+    var caps = d.filter(function (v) {
+      return v.id !== "gap" && !v.error;
+    });
+    if (!caps.length) return "";
+    if (
+      caps.some(function (v) {
+        return v.addresses;
+      })
+    )
+      return "direct";
+    if (
+      caps.some(function (v) {
+        return v.supports_claim;
+      })
+    )
+      return "indirect";
+    return "";
+  }
+  function productsOf(o) {
+    return o.products && o.products.length ? o.products : ["No product cited"];
+  }
+  function themesOf(o) {
+    return (o.themes || []).map(function (t) {
+      return t.id;
+    });
+  }
+  // One horizontal bar chart: rows of {label, attr, parts:{key:n}}; keys in fixed order, each with a color var and name.
+  function hbars(rows, keys, opts) {
+    opts = opts || {};
+    var mx = Math.max.apply(
+      null,
+      [1].concat(
+        rows.map(function (r) {
+          return keys.reduce(function (a, k) {
+            return a + (r.parts[k[0]] || 0);
+          }, 0);
+        }),
+      ),
+    );
+    var body = rows
+      .map(function (r) {
+        var tot = keys.reduce(function (a, k) {
+          return a + (r.parts[k[0]] || 0);
+        }, 0);
+        var segs = keys
+          .filter(function (k) {
+            return r.parts[k[0]];
+          })
+          .map(function (k) {
+            return (
+              '<span class="s" style="width:' +
+              (r.parts[k[0]] / tot) * 100 +
+              "%;background:var(--" +
+              k[1] +
+              ')"></span>'
+            );
+          })
+          .join("");
+        var tip = keys
+          .filter(function (k) {
+            return r.parts[k[0]];
+          })
+          .map(function (k) {
+            return r.parts[k[0]] + " " + k[2].toLowerCase();
+          })
+          .join(", ");
+        return (
+          "<" +
+          (r.attr ? "button" : "div") +
+          ' class="hbrow" ' +
+          (r.attr || "") +
+          ' data-tip="' +
+          esc(r.label + ": " + tip) +
+          '"><span class="nm">' +
+          esc(r.label) +
+          '</span><span class="track" style="background:none;width:' +
+          (tot / mx) * 100 +
+          '%">' +
+          segs +
+          '</span><span class="v">' +
+          tot +
+          "</span></" +
+          (r.attr ? "button" : "div") +
+          ">"
+        );
+      })
+      .join("");
+    var leg =
+      keys.length > 1
+        ? '<div class="legend">' +
+          keys
+            .map(function (k) {
+              return (
+                '<span><span class="sw" style="background:var(--' +
+                k[1] +
+                ')"></span>' +
+                esc(k[2]) +
+                "</span>"
+              );
+            })
+            .join("") +
+          "</div>"
+        : "";
+    return (
+      (body ||
+        '<p class="note">' + esc(opts.empty || "Nothing yet.") + "</p>") + leg
+    );
+  }
+  function pageOf(v) {
+    return OPPVIEWS.indexOf(v) >= 0 ? "opps" : v;
+  }
+  function pageHead(t, sub) {
+    return (
+      '<div class="ptitle"><h2>' +
+      esc(t) +
+      "</h2>" +
+      (sub ? "<p>" + sub + "</p>" : "") +
+      "</div>"
+    );
+  }
+  function held(e) {
+    return (e.overlaps || []).filter(function (o) {
+      return o.holds;
+    });
+  }
+  function lead(e) {
+    var h = held(e);
+    return (
+      h.slice().sort(function (a, b) {
+        return ERANK[b.label] - ERANK[a.label];
+      })[0] || null
+    );
+  }
+  function k3(e) {
+    return e.check === "checked" && e.label ? KIND3[e.label] || "" : "";
+  }
+  function headline(e) {
+    var o = lead(e),
+      k = k3(e);
+    if (!o || !k) return e.title;
+    var cap = o.capability,
+      who = e.actor || "Someone";
+    if (e.label === "they_lead")
+      return (
+        who +
+        " shipped what our " +
+        cap +
+        " does. Ours is " +
+        STATP[o.product_status] +
+        "."
+      );
+    if (e.label === "race")
+      return (
+        who + " announced what our " + cap + " does. Neither is available yet."
+      );
+    if (e.label === "head_to_head")
+      return (
+        who + " now offers what our " + cap + " does. Ours is available too."
+      );
+    return "Shows demand for our " + cap + ".";
+  }
+  function pill(k) {
+    return (
+      '<span class="pill ' +
+      k +
+      '" data-tip="' +
+      esc(K3TIP[k] || "") +
+      '"><i></i>' +
+      esc(K3NAME[k] || "") +
+      "</span>"
+    );
+  }
+  function tileEvent(e) {
+    var o = lead(e);
+    return (
+      '<button class="tile" data-ev="' +
+      esc(e.id) +
+      '">' +
+      pill(k3(e)) +
+      '<span class="hd">' +
+      esc(headline(e)) +
+      '</span><span class="sm">' +
+      esc(e.title) +
+      '</span><span class="ft">' +
+      esc(e.actor) +
+      (o ? " · " + esc(o.product) : "") +
+      (e.published ? " · " + esc(fmt(e.published.slice(0, 10))) : "") +
+      "</span></button>"
+    );
+  }
+  function tileOpp(x) {
+    var o = x.op,
+      pl = OPPILL[o.label] || ["", ""];
+    return (
+      '<button class="tile" data-goto="' +
+      esc(o.id) +
+      '"><span class="pill ' +
+      pl[0] +
+      '"><i></i>' +
+      esc(pl[1]) +
+      '</span><span class="hd">' +
+      esc(o.application) +
+      '</span><span class="sm">From: ' +
+      esc(x.item.title) +
+      '</span><span class="ft">' +
+      esc(productsOf(o).join(", ")) +
+      " · opportunity</span></button>"
+    );
+  }
+  function tileRising(c) {
+    var last = (c.signals || []).slice().sort(function (a, b) {
+      return a.date < b.date ? 1 : -1;
+    })[0];
+    return (
+      '<button class="tile" data-rise="' +
+      esc(c.id) +
+      '"><span class="pill prise"><i></i>Rising · ' +
+      delta(c) +
+      ' this week</span><span class="hd">' +
+      esc(c.name) +
+      '</span><span class="sm">' +
+      esc(velocityLabel(c)) +
+      (last ? ". Latest: " + esc(last.title) : "") +
+      '</span><span class="ft">' +
+      esc(c.product) +
+      " · " +
+      spark(c.weeks, 48, 12) +
+      "</span></button>"
+    );
+  }
+  function hitsByProduct(evs) {
+    var m = {};
+    evs.forEach(function (e) {
+      var k = k3(e);
+      if (!k) return;
+      var seen = {};
+      held(e).forEach(function (o) {
+        if (seen[o.product]) return;
+        seen[o.product] = 1;
+        m[o.product] = m[o.product] || { first: 0, both: 0, need: 0, n: 0 };
+        m[o.product][KIND3[o.label]]++;
+        m[o.product].n++;
+      });
+    });
+    return Object.keys(m)
+      .map(function (p) {
+        return { p: p, c: m[p] };
+      })
+      .sort(function (a, b) {
+        return b.c.n - a.c.n;
+      });
+  }
+  function dayNum(d) {
+    return Math.floor(
+      Date.parse(String(d).slice(0, 10) + "T00:00:00Z") / 864e5,
+    );
+  }
+  function byMomentum(a, b) {
+    return b.velocity - a.velocity || b.week - a.week || b.score - a.score;
+  }
+  function spark(weeks, w, h) {
+    var mx = Math.max.apply(null, weeks.concat([1])),
+      bw = w / weeks.length;
+    return (
+      '<svg class="spark" viewBox="0 0 ' +
+      w +
+      " " +
+      h +
+      '" width="' +
+      w +
+      '" height="' +
+      h +
+      '" aria-hidden="true">' +
+      weeks
+        .map(function (v, i) {
+          var bh = v ? Math.max(2, (v / mx) * h) : 1;
+          return (
+            '<rect x="' +
+            (i * bw + 1) +
+            '" y="' +
+            (h - bh) +
+            '" width="' +
+            (bw - 2) +
+            '" height="' +
+            bh +
+            '"' +
+            (i === weeks.length - 1 ? ' class="now"' : "") +
+            "></rect>"
+          );
+        })
+        .join("") +
+      "</svg>"
+    );
+  }
+  function delta(c) {
+    var v = c.velocity;
+    return (
+      '<span class="dv ' +
+      (v > 0 ? "up" : v < 0 ? "down" : "flat") +
+      '" title="' +
+      c.week +
+      " in the last 7 days, " +
+      c.prior +
+      ' in the 7 days before">' +
+      (v > 0 ? "+" + v : v < 0 ? "−" + -v : "0") +
+      "</span>"
+    );
+  }
+  function velocityLabel(c) {
+    return c.week + " this week · " + c.prior + " the week before";
+  }
+  // Numbers in the stat tiles count up once per render.
+  function countUp() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    each(".stat b", function (b) {
+      var m = /^(\d+)(.*)$/.exec(b.textContent);
+      if (!m) return;
+      var to = +m[1],
+        rest = m[2],
+        t0 = performance.now();
+      (function step(t) {
+        var k = Math.min(1, (t - t0) / 700),
+          e = 1 - Math.pow(1 - k, 3);
+        b.textContent = Math.round(to * e) + rest;
+        if (k < 1) requestAnimationFrame(step);
+      })(t0);
+    });
+  }
+  // The evidence behind "What the checks threw out": each step lists what it dropped and why.
+  function evRow(e, why) {
+    return (
+      '<div class="m" data-ev="' +
+      esc(e.id) +
+      '" style="cursor:pointer"><b>' +
+      esc(e.title) +
+      '</b><span class="st2">' +
+      esc((e.sources || []).join(", ")) +
+      (e.actor ? " · " + esc(e.actor) : "") +
+      "</span>" +
+      (why ? "<span>" + esc(why) + "</span>" : "") +
+      "</div>"
+    );
+  }
+  function closeDrawer() {
+    $("drawer").hidden = true;
+    $("scrim").hidden = true;
+  }
+  function byProduct(ops) {
+    var m = {};
+    ops.forEach(function (x) {
+      productsOf(x.op).forEach(function (p) {
+        (m[p] = m[p] || []).push(x);
+      });
+    });
+    return Object.keys(m)
+      .sort(function (a, b) {
+        return m[b].length - m[a].length || a.localeCompare(b);
+      })
+      .map(function (p) {
+        return { p: p, ops: m[p] };
+      });
+  }
+  function csvCell(v) {
+    v = Array.isArray(v) ? v.join("; ") : v == null ? "" : String(v);
+    if (/^\s*[=+\-@]/.test(v)) v = "'" + v;
+    return '"' + v.replace(/"/g, '""') + '"';
+  }
+  function lst(a) {
+    return a && a.length
+      ? "<ul>" +
+          a
+            .map(function (x) {
+              return "<li>" + esc(x) + "</li>";
+            })
+            .join("") +
+          "</ul>"
+      : '<p class="note">None stated.</p>';
+  }
+  function ckRow(ok, label, by) {
+    return (
+      '<li><span class="pf ' +
+      (ok ? "y" : "n") +
+      '">' +
+      (ok ? "pass" : "fail") +
+      "</span><span>" +
+      esc(label) +
+      '</span><span class="by">' +
+      esc(by || "") +
+      "</span></li>"
+    );
+  }
+  function stepRows(id, day) {
+    var r = ((day || {}).receipts || {})[id] || [];
+    if (!r.length) return "";
+    var g = [];
+    r.forEach(function (x) {
+      var k = x.step + "|" + x.model + "|" + x.prompt,
+        l = g[g.length - 1];
+      if (l && l.k === k) {
+        l.n++;
+        l.last = x;
+      } else g.push({ k: k, n: 1, first: x, last: x });
+    });
+    return (
+      '<div class="blk"><h4>Step log</h4><ul class="ck">' +
+      g
+        .map(function (e) {
+          var x = e.first;
+          return (
+            '<li><span class="by">#' +
+            esc(x.sequence) +
+            "</span><span>" +
+            esc(x.step) +
+            " · " +
+            esc(x.model) +
+            (x.prompt
+              ? " · " + esc(x.prompt.replace("mapper/prompts/", ""))
+              : "") +
+            (e.n > 1
+              ? " · " + e.n + " records, to #" + esc(e.last.sequence)
+              : "") +
+            '</span><span class="hash">' +
+            esc((e.last.record || "").slice(0, 19)) +
+            "</span></li>"
+          );
+        })
+        .join("") +
+      "</ul></div>"
+    );
+  }
+  function receipt(checks, inner, hash, date, watch) {
+    var n = checks.filter(function (c) {
+      return c[0];
+    }).length;
+    return (
+      '<details class="rcpt"><summary>Receipts<span>' +
+      n +
+      " of " +
+      checks.length +
+      " checks passed</span>" +
+      (hash
+        ? '<span class="hash">source ' + esc(hash.slice(0, 19)) + "</span>"
+        : "") +
+      '</summary><div class="in">' +
+      '<ul class="ck">' +
+      checks
+        .map(function (c) {
+          return ckRow(c[0], c[1], c[2]);
+        })
+        .join("") +
+      "</ul>" +
+      inner +
+      "" +
+      "</div></details>"
+    );
+  }
+  function note(t) {
+    var m = $("addMsg");
+    if (m) m.textContent = t;
+  }
+  // Ask the map: answers come from the server, cite accepted matches, and never run in demos.
+  function drawAnswer(r) {
+    var num = {};
+    r.sources.forEach(function (m, i) {
+      num[m.id] = i + 1;
+    });
+    var cite = function (ids) {
+      return ids
+        .filter(function (id) {
+          return num[id];
+        })
+        .map(function (id) {
+          return (
+            '<a href="#ask-src-' +
+            num[id] +
+            '" class="cite">[' +
+            num[id] +
+            "]</a>"
+          );
+        })
+        .join("");
+    };
+    return (
+      (r.answer ? '<p class="ask-a">' + esc(r.answer) + "</p>" : "") +
+      (r.points.length
+        ? '<ul class="ask-p">' +
+          r.points
+            .map(function (p) {
+              return "<li>" + esc(p.text) + " " + cite(p.match_ids) + "</li>";
+            })
+            .join("") +
+          "</ul>"
+        : "") +
+      (r.note ? '<p class="ask-meta">' + esc(r.note) + "</p>" : "") +
+      '<p class="ask-meta">' +
+      (r.provider ? "Answered by " + esc(r.provider) + " from " : "Showing ") +
+      r.considered +
+      " of " +
+      r.accepted +
+      " accepted matches, chosen by " +
+      (r.mode === "meaning" ? "meaning" : "matching words") +
+      (r.provider ? ". Check the sources before acting." : ".") +
+      "</p>" +
+      (r.sources.length
+        ? "<h4>" +
+          (r.points.length ? "Sources" : "Most relevant matches") +
+          '</h4><ol class="ask-s">' +
+          r.sources
+            .map(function (m, i) {
+              return (
+                '<li id="ask-src-' +
+                (i + 1) +
+                '"><b>' +
+                (m.url
+                  ? '<a href="' +
+                    esc(m.url) +
+                    '" target="_blank" rel="noopener">' +
+                    esc(m.application) +
+                    "</a>"
+                  : esc(m.application)) +
+                "</b><span>" +
+                esc(m.product + " / " + m.capability) +
+                " · " +
+                esc(fmt(m.date)) +
+                " · " +
+                esc(m.source || "") +
+                "</span>" +
+                (m.quote ? "<q>" + esc(m.quote) + "</q>" : "") +
+                "</li>"
+              );
+            })
+            .join("") +
+          "</ol>"
+        : "")
+    );
+  }
+
+  return {
+    $: $,
+    uniq: uniq,
+    filterBar: filterBar,
+    applyFilter: applyFilter,
+    clean: clean,
+    esc: esc,
+    frag: frag,
+    fmt: fmt,
+    plural: plural,
+    each: each,
+    blank: blank,
+    applyTheme: applyTheme,
+    fitOf: fitOf,
+    productsOf: productsOf,
+    themesOf: themesOf,
+    hbars: hbars,
+    pageOf: pageOf,
+    pageHead: pageHead,
+    held: held,
+    lead: lead,
+    k3: k3,
+    headline: headline,
+    pill: pill,
+    tileEvent: tileEvent,
+    tileOpp: tileOpp,
+    tileRising: tileRising,
+    hitsByProduct: hitsByProduct,
+    dayNum: dayNum,
+    byMomentum: byMomentum,
+    spark: spark,
+    delta: delta,
+    velocityLabel: velocityLabel,
+    countUp: countUp,
+    evRow: evRow,
+    closeDrawer: closeDrawer,
+    byProduct: byProduct,
+    csvCell: csvCell,
+    lst: lst,
+    ckRow: ckRow,
+    stepRows: stepRows,
+    receipt: receipt,
+    note: note,
+    drawAnswer: drawAnswer,
+  };
+})(window.MapLabels);
+</script>
+<script>// Render rankings, source evidence and filtered exports from a normalized map.
+// The workspace supplies the data and handles votes and saved signals.
+window.startMap = function (DATA, workspace) {
+  "use strict";
+
+  var L = window.MapLabels,
+    P = window.MapParts;
+  var PRODUCTS = [];
+  var KIND3 = L.KIND3,
+    K3NAME = L.K3NAME,
+    K3TIP = L.K3TIP,
+    STATP = L.STATP,
+    OPPILL = L.OPPILL,
+    ELAB = L.ELAB,
+    ETIP = L.ETIP,
+    ECLS = L.ECLS,
+    ERANK = L.ERANK,
+    ETYPE = L.ETYPE,
+    SHIP = L.SHIP,
+    KIND = L.KIND,
+    LAB = L.LAB,
+    LABTIP = L.LABTIP,
+    NEXT = L.NEXT,
+    DEV = L.DEV,
+    SRCKIND = L.SRCKIND,
+    SEV = L.SEV,
+    STATUS = L.STATUS,
+    TREND_MIN_DAYS = L.TREND_MIN_DAYS,
+    $ = P.$,
+    OPPVIEWS = L.OPPVIEWS,
+    HASH = L.HASH,
+    SHOW = L.SHOW,
+    TABS = L.TABS,
+    TICKET_NAMES = L.TICKET_NAMES,
+    uniq = P.uniq,
+    filterBar = P.filterBar,
+    applyFilter = P.applyFilter,
+    clean = P.clean,
+    esc = P.esc,
+    frag = P.frag,
+    fmt = P.fmt,
+    plural = P.plural,
+    each = P.each,
+    blank = P.blank,
+    applyTheme = P.applyTheme,
+    fitOf = P.fitOf,
+    productsOf = P.productsOf,
+    themesOf = P.themesOf,
+    hbars = P.hbars,
+    pageOf = P.pageOf,
+    pageHead = P.pageHead,
+    held = P.held,
+    lead = P.lead,
+    k3 = P.k3,
+    headline = P.headline,
+    pill = P.pill,
+    tileEvent = P.tileEvent,
+    tileOpp = P.tileOpp,
+    tileRising = P.tileRising,
+    hitsByProduct = P.hitsByProduct,
+    dayNum = P.dayNum,
+    byMomentum = P.byMomentum,
+    spark = P.spark,
+    delta = P.delta,
+    velocityLabel = P.velocityLabel,
+    countUp = P.countUp,
+    evRow = P.evRow,
+    closeDrawer = P.closeDrawer,
+    byProduct = P.byProduct,
+    csvCell = P.csvCell,
+    lst = P.lst,
+    ckRow = P.ckRow,
+    stepRows = P.stepRows,
+    receipt = P.receipt,
+    note = P.note,
+    drawAnswer = P.drawAnswer;
+
+  var DAYS = (DATA.days || []).slice().sort(function (a, b) {
+    return a.date < b.date ? 1 : -1;
+  });
+  var CAT = DATA.catalog || { capabilities: [], gaps: [], themes: [] },
+    CONN = DATA.connections || [];
+  var CAPS = {};
+  (CAT.capabilities || []).forEach(function (c) {
+    CAPS[c.id] = c;
+  });
+  var GAPS = {};
+  (CAT.gaps || []).forEach(function (g) {
+    GAPS[g.id] = g;
+  });
+  var THEMES = CAT.themes || [];
+  var ECO = DATA.ecosystem || null,
+    PROD = DATA.product || null;
+  (CAT.capabilities || []).forEach(function (c) {
+    if (PRODUCTS.indexOf(c.product) < 0) PRODUCTS.push(c.product);
+  });
+  var st = {
+    ef: {},
+    day: 0,
+    period: "day",
+    view: "home",
+    f: {
+      label: "",
+      kind: "",
+      src: "",
+      theme: "",
+      product: "",
+      checked: false,
+      mine: false,
+      stage: "",
+    },
+    hl: "",
+  };
+  var team = {
+    votes: { local: workspace.votes },
+    flags: {},
+    fits: {},
+    opps: {},
+    me: "local",
+    names: {},
+    canWrite: true,
+  };
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (t && t.dataset && t.dataset.fl) applyFilter(t.dataset.fl);
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t && t.dataset && t.dataset.fl) applyFilter(t.dataset.fl);
+  });
+
   applyTheme();
   $("theme").onclick = function () {
     var cur =
@@ -3594,34 +4604,6 @@ window.startMap = function (DATA, workspace) {
     if (stage === "owner") return !!stateOf(o.id).owner;
     if (stage === "dev") return isDev(o);
     return true;
-  }
-  function fitOf(o) {
-    var d = (o.verification && o.verification.details) || [];
-    var caps = d.filter(function (v) {
-      return v.id !== "gap" && !v.error;
-    });
-    if (!caps.length) return "";
-    if (
-      caps.some(function (v) {
-        return v.addresses;
-      })
-    )
-      return "direct";
-    if (
-      caps.some(function (v) {
-        return v.supports_claim;
-      })
-    )
-      return "indirect";
-    return "";
-  }
-  function productsOf(o) {
-    return o.products && o.products.length ? o.products : ["No product cited"];
-  }
-  function themesOf(o) {
-    return (o.themes || []).map(function (t) {
-      return t.id;
-    });
   }
 
   function passes(x) {
@@ -3797,88 +4779,6 @@ window.startMap = function (DATA, workspace) {
     render();
     window.scrollTo({ top: 0 });
   }
-  // One horizontal bar chart: rows of {label, attr, parts:{key:n}}; keys in fixed order, each with a color var and name.
-  function hbars(rows, keys, opts) {
-    opts = opts || {};
-    var mx = Math.max.apply(
-      null,
-      [1].concat(
-        rows.map(function (r) {
-          return keys.reduce(function (a, k) {
-            return a + (r.parts[k[0]] || 0);
-          }, 0);
-        }),
-      ),
-    );
-    var body = rows
-      .map(function (r) {
-        var tot = keys.reduce(function (a, k) {
-          return a + (r.parts[k[0]] || 0);
-        }, 0);
-        var segs = keys
-          .filter(function (k) {
-            return r.parts[k[0]];
-          })
-          .map(function (k) {
-            return (
-              '<span class="s" style="width:' +
-              (r.parts[k[0]] / tot) * 100 +
-              "%;background:var(--" +
-              k[1] +
-              ')"></span>'
-            );
-          })
-          .join("");
-        var tip = keys
-          .filter(function (k) {
-            return r.parts[k[0]];
-          })
-          .map(function (k) {
-            return r.parts[k[0]] + " " + k[2].toLowerCase();
-          })
-          .join(", ");
-        return (
-          "<" +
-          (r.attr ? "button" : "div") +
-          ' class="hbrow" ' +
-          (r.attr || "") +
-          ' data-tip="' +
-          esc(r.label + ": " + tip) +
-          '"><span class="nm">' +
-          esc(r.label) +
-          '</span><span class="track" style="background:none;width:' +
-          (tot / mx) * 100 +
-          '%">' +
-          segs +
-          '</span><span class="v">' +
-          tot +
-          "</span></" +
-          (r.attr ? "button" : "div") +
-          ">"
-        );
-      })
-      .join("");
-    var leg =
-      keys.length > 1
-        ? '<div class="legend">' +
-          keys
-            .map(function (k) {
-              return (
-                '<span><span class="sw" style="background:var(--' +
-                k[1] +
-                ')"></span>' +
-                esc(k[2]) +
-                "</span>"
-              );
-            })
-            .join("") +
-          "</div>"
-        : "";
-    return (
-      (body ||
-        '<p class="note">' + esc(opts.empty || "Nothing yet.") + "</p>") + leg
-    );
-  }
   var PAGES = [
     ["home", "Overview"],
     ["eco", "AI news"],
@@ -3890,18 +4790,6 @@ window.startMap = function (DATA, workspace) {
   PAGES = PAGES.filter(function (p) {
     return (p[0] !== "conn" || CONN.length) && (p[0] !== "eco" || ECO);
   });
-  var OPPVIEWS = ["opps", "supports", "ready", "features"];
-  function pageOf(v) {
-    return OPPVIEWS.indexOf(v) >= 0 ? "opps" : v;
-  }
-  var HASH = {
-    home: "overview",
-    eco: "ai-news",
-    opps: "opportunities",
-    caps: "capabilities",
-    sources: "sources",
-    conn: "not-connected",
-  };
   function fromHash() {
     var h = (location.hash || "").slice(1);
     var k = Object.keys(HASH).filter(function (x) {
@@ -3937,15 +4825,6 @@ window.startMap = function (DATA, workspace) {
         window.scrollTo({ top: 0 });
       };
     });
-  }
-  function pageHead(t, sub) {
-    return (
-      '<div class="ptitle"><h2>' +
-      esc(t) +
-      "</h2>" +
-      (sub ? "<p>" + sub + "</p>" : "") +
-      "</div>"
-    );
   }
   function oppCharts() {
     var ops = allOps(),
@@ -4042,95 +4921,6 @@ window.startMap = function (DATA, workspace) {
       "</div></div>"
     );
   }
-  function held(e) {
-    return (e.overlaps || []).filter(function (o) {
-      return o.holds;
-    });
-  }
-  function lead(e) {
-    var h = held(e);
-    return (
-      h.slice().sort(function (a, b) {
-        return ERANK[b.label] - ERANK[a.label];
-      })[0] || null
-    );
-  }
-  function k3(e) {
-    return e.check === "checked" && e.label ? KIND3[e.label] || "" : "";
-  }
-  function headline(e) {
-    var o = lead(e),
-      k = k3(e);
-    if (!o || !k) return e.title;
-    var cap = o.capability,
-      who = e.actor || "Someone";
-    if (e.label === "they_lead")
-      return (
-        who +
-        " shipped what our " +
-        cap +
-        " does. Ours is " +
-        STATP[o.product_status] +
-        "."
-      );
-    if (e.label === "race")
-      return (
-        who + " announced what our " + cap + " does. Neither is available yet."
-      );
-    if (e.label === "head_to_head")
-      return (
-        who + " now offers what our " + cap + " does. Ours is available too."
-      );
-    return "Shows demand for our " + cap + ".";
-  }
-  function pill(k) {
-    return (
-      '<span class="pill ' +
-      k +
-      '" data-tip="' +
-      esc(K3TIP[k] || "") +
-      '"><i></i>' +
-      esc(K3NAME[k] || "") +
-      "</span>"
-    );
-  }
-  function tileEvent(e) {
-    var o = lead(e);
-    return (
-      '<button class="tile" data-ev="' +
-      esc(e.id) +
-      '">' +
-      pill(k3(e)) +
-      '<span class="hd">' +
-      esc(headline(e)) +
-      '</span><span class="sm">' +
-      esc(e.title) +
-      '</span><span class="ft">' +
-      esc(e.actor) +
-      (o ? " · " + esc(o.product) : "") +
-      (e.published ? " · " + esc(fmt(e.published.slice(0, 10))) : "") +
-      "</span></button>"
-    );
-  }
-  function tileOpp(x) {
-    var o = x.op,
-      pl = OPPILL[o.label] || ["", ""];
-    return (
-      '<button class="tile" data-goto="' +
-      esc(o.id) +
-      '"><span class="pill ' +
-      pl[0] +
-      '"><i></i>' +
-      esc(pl[1]) +
-      '</span><span class="hd">' +
-      esc(o.application) +
-      '</span><span class="sm">From: ' +
-      esc(x.item.title) +
-      '</span><span class="ft">' +
-      esc(productsOf(o).join(", ")) +
-      " · opportunity</span></button>"
-    );
-  }
   function tileDrift(u) {
     var c = CAPS[u.capability_id] || {};
     return (
@@ -4148,28 +4938,6 @@ window.startMap = function (DATA, workspace) {
       esc(u.repo) +
       "</span></button>"
     );
-  }
-  function hitsByProduct(evs) {
-    var m = {};
-    evs.forEach(function (e) {
-      var k = k3(e);
-      if (!k) return;
-      var seen = {};
-      held(e).forEach(function (o) {
-        if (seen[o.product]) return;
-        seen[o.product] = 1;
-        m[o.product] = m[o.product] || { first: 0, both: 0, need: 0, n: 0 };
-        m[o.product][KIND3[o.label]]++;
-        m[o.product].n++;
-      });
-    });
-    return Object.keys(m)
-      .map(function (p) {
-        return { p: p, c: m[p] };
-      })
-      .sort(function (a, b) {
-        return b.c.n - a.c.n;
-      });
   }
   // Priority map: one dot per capability. Score, weights and order come from the imported snapshot; the page only draws them.
   var READY = {
@@ -4198,9 +4966,35 @@ window.startMap = function (DATA, workspace) {
         : c;
     });
   }
+  // Velocity: mentions per week for the eight weeks ending at the anchor date.
+  // Live workspaces anchor on today; snapshots on their as-of date.
+  var PM_SORT = "mentions";
+  function anchorDay() {
+    var latest = (DAYS[0] || {}).date;
+    return dayNum(
+      DATA.anchor || (DATA.priority || {}).as_of || latest || "1970-01-01",
+    );
+  }
+  function withVelocity(cs) {
+    var end = anchorDay();
+    return cs.map(function (c) {
+      var weeks = [0, 0, 0, 0, 0, 0, 0, 0];
+      (c.signals || []).forEach(function (s) {
+        var k = Math.floor((end - dayNum(s.date)) / 7);
+        if (k >= 0 && k < 8) weeks[7 - k]++;
+      });
+      return Object.assign({}, c, {
+        weeks: weeks,
+        week: weeks[7],
+        prior: weeks[6],
+        velocity: weeks[7] - weeks[6],
+      });
+    });
+  }
   function drawPriority() {
-    var cs = prioCaps(),
+    var cs = withVelocity(prioCaps()),
       el = $("pm");
+    if (PM_SORT === "momentum") cs.sort(byMomentum);
     if (!cs.length) {
       el.innerHTML =
         '<p class="empty-h">No matches yet. Add a capability and a news source in Workspace, then run a scan.</p>';
@@ -4215,7 +5009,7 @@ window.startMap = function (DATA, workspace) {
     );
     el.innerHTML = "";
     $("pmList").innerHTML =
-      '<table class="pmt"><thead><tr><th>#</th><th>Capability</th><th class="pbar-h"></th><th>Status</th><th>Mentions</th></tr></thead><tbody>' +
+      '<table class="pmt"><thead><tr><th>#</th><th>Capability</th><th class="pbar-h"></th><th>Status</th><th>Mentions</th><th class="vel-h">7 days</th></tr></thead><tbody>' +
       cs
         .slice(0, 10)
         .map(function (c, i) {
@@ -4243,11 +5037,23 @@ window.startMap = function (DATA, workspace) {
             esc(READY[c.readiness]) +
             "</td><td>" +
             c.signals.length +
+            '</td><td class="vel" aria-label="' +
+            esc(velocityLabel(c)) +
+            '">' +
+            spark(c.weeks, 48, 16) +
+            delta(c) +
             "</td></tr>"
           );
         })
         .join("") +
       "</tbody></table>";
+    each("[data-pmsort]", function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.pmsort === PM_SORT));
+      b.onclick = function () {
+        PM_SORT = b.dataset.pmsort;
+        drawPriority();
+      };
+    });
     each("[data-pc]", function (b) {
       b.onclick = function () {
         openDrawer(drawerPriority(b.dataset.pc));
@@ -4258,7 +5064,7 @@ window.startMap = function (DATA, workspace) {
     });
   }
   function drawerPriority(id) {
-    var c = prioCaps().filter(function (x) {
+    var c = withVelocity(prioCaps()).filter(function (x) {
       return x.id === id;
     })[0];
     if (!c) return "";
@@ -4272,8 +5078,19 @@ window.startMap = function (DATA, workspace) {
       "</b><span>" +
       esc(c.id) +
       "</span></div>" +
+      '<div class="velo"><h4>Last 8 weeks</h4>' +
+      spark(c.weeks, 240, 48) +
+      "<p>" +
+      esc(velocityLabel(c)) +
+      " " +
+      delta(c) +
+      "</p></div>" +
       '<div><h4>Mentions</h4><div class="meet">' +
       c.signals
+        .slice()
+        .sort(function (a, b) {
+          return a.date < b.date ? 1 : -1;
+        })
         .map(function (s) {
           return (
             '<div class="m"><span class="st2">' +
@@ -4298,23 +5115,6 @@ window.startMap = function (DATA, workspace) {
       if (!$("dash").hidden) drawPriority();
     }, 150);
   });
-  // Numbers in the stat tiles count up once per render.
-  function countUp() {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    each(".stat b", function (b) {
-      var m = /^(\d+)(.*)$/.exec(b.textContent);
-      if (!m) return;
-      var to = +m[1],
-        rest = m[2],
-        t0 = performance.now();
-      (function step(t) {
-        var k = Math.min(1, (t - t0) / 700),
-          e = 1 - Math.pow(1 - k, 3);
-        b.textContent = Math.round(to * e) + rest;
-        if (k < 1) requestAnimationFrame(step);
-      })(t0);
-    });
-  }
   function drawToday(ops, srcs, nFailed) {
     var ev = ecoEvents(),
       evc = ev.filter(function (e) {
@@ -4346,9 +5146,13 @@ window.startMap = function (DATA, workspace) {
         }).length,
         "New features needed",
       ]);
-    $("asOf").textContent = DATA.manual
-      ? "Ranked by mentions · all dates"
-      : "Ranked by score · " + fmt(DATA.priority?.as_of || DAYS[0].date);
+    $("asOf").innerHTML =
+      'Ranked by <button type="button" class="pmsort" data-pmsort="mentions">' +
+      (DATA.manual ? "mentions" : "score") +
+      '</button> · <button type="button" class="pmsort" data-pmsort="momentum">momentum</button>' +
+      (DATA.manual
+        ? ""
+        : " · " + esc(fmt(DATA.priority?.as_of || DAYS[0].date)));
     document.querySelectorAll(".charts").forEach(function (el) {
       el.hidden = !ECO;
     });
@@ -4600,27 +5404,20 @@ window.startMap = function (DATA, workspace) {
         );
       })
       .slice(0, 3);
-    var tiles = hits
-      .map(tileEvent)
+    // Rising capabilities lead, then today's events and opportunities.
+    var rising = withVelocity(prioCaps())
+      .filter(function (c) {
+        return c.velocity > 0;
+      })
+      .sort(byMomentum)
+      .slice(0, 3);
+    var tiles = rising
+      .map(tileRising)
+      .concat(hits.map(tileEvent))
       .concat(ch.map(tileDrift))
-      .concat(topOps.map(tileOpp));
+      .concat(topOps.slice(0, Math.max(0, 3 - rising.length)).map(tileOpp));
     $("look").innerHTML =
       tiles.join("") || '<p class="empty-h">Nothing yet.</p>';
-  }
-  // The evidence behind "What the checks threw out": each step lists what it dropped and why.
-  function evRow(e, why) {
-    return (
-      '<div class="m" data-ev="' +
-      esc(e.id) +
-      '" style="cursor:pointer"><b>' +
-      esc(e.title) +
-      '</b><span class="st2">' +
-      esc((e.sources || []).join(", ")) +
-      (e.actor ? " · " + esc(e.actor) : "") +
-      "</span>" +
-      (why ? "<span>" + esc(why) + "</span>" : "") +
-      "</div>"
-    );
   }
   function drawerFunnel(step) {
     var all = (ECO && ECO.events) || [],
@@ -4752,10 +5549,6 @@ window.startMap = function (DATA, workspace) {
       },
     );
   }
-  function closeDrawer() {
-    $("drawer").hidden = true;
-    $("scrim").hidden = true;
-  }
   function drawerEvent(e) {
     var h = held(e),
       rej = (e.overlaps || []).filter(function (o) {
@@ -4882,22 +5675,6 @@ window.startMap = function (DATA, workspace) {
     })[0];
     return th ? th.name : t;
   }
-  function byProduct(ops) {
-    var m = {};
-    ops.forEach(function (x) {
-      productsOf(x.op).forEach(function (p) {
-        (m[p] = m[p] || []).push(x);
-      });
-    });
-    return Object.keys(m)
-      .sort(function (a, b) {
-        return m[b].length - m[a].length || a.localeCompare(b);
-      })
-      .map(function (p) {
-        return { p: p, ops: m[p] };
-      });
-  }
-  var SHOW = 6;
   function more(id, n, key) {
     return n > SHOW
       ? '<button class="ctl more" data-more="' +
@@ -5276,11 +6053,6 @@ window.startMap = function (DATA, workspace) {
       "</div>";
   }
 
-  // ---- tabs, filters, chips, exports
-  var TABS = [
-    ["opps", "All opportunities"],
-    ["features", "Feature proposals"],
-  ];
   function drawTabs() {
     $("submitBtn").hidden = workspace.readonly;
     var ops = allOps(),
@@ -5500,11 +6272,6 @@ window.startMap = function (DATA, workspace) {
   $("q").addEventListener("input", function () {
     render();
   });
-  function csvCell(v) {
-    v = Array.isArray(v) ? v.join("; ") : v == null ? "" : String(v);
-    if (/^\s*[=+\-@]/.test(v)) v = "'" + v;
-    return '"' + v.replace(/"/g, '""') + '"';
-  }
   function oppRow(o, it) {
     var nm = function (i) {
       return CAPS[i] ? CAPS[i].name : i;
@@ -5676,17 +6443,6 @@ window.startMap = function (DATA, workspace) {
       ? '<div class="blk"><h4>' + h + "</h4>" + inner + "</div>"
       : "";
   }
-  function lst(a) {
-    return a && a.length
-      ? "<ul>" +
-          a
-            .map(function (x) {
-              return "<li>" + esc(x) + "</li>";
-            })
-            .join("") +
-          "</ul>"
-      : '<p class="note">None stated.</p>';
-  }
   function evidenceBlock(o, it) {
     if (!o.new_feature) return "";
     var ev = o.revenue_evidence,
@@ -5783,84 +6539,6 @@ window.startMap = function (DATA, workspace) {
         (o.status_note ? '<p class="note">' + esc(o.status_note) + "</p>" : ""),
     );
   }
-  function ckRow(ok, label, by) {
-    return (
-      '<li><span class="pf ' +
-      (ok ? "y" : "n") +
-      '">' +
-      (ok ? "pass" : "fail") +
-      "</span><span>" +
-      esc(label) +
-      '</span><span class="by">' +
-      esc(by || "") +
-      "</span></li>"
-    );
-  }
-  function stepRows(id, day) {
-    var r = ((day || {}).receipts || {})[id] || [];
-    if (!r.length) return "";
-    var g = [];
-    r.forEach(function (x) {
-      var k = x.step + "|" + x.model + "|" + x.prompt,
-        l = g[g.length - 1];
-      if (l && l.k === k) {
-        l.n++;
-        l.last = x;
-      } else g.push({ k: k, n: 1, first: x, last: x });
-    });
-    return (
-      '<div class="blk"><h4>Step log</h4><ul class="ck">' +
-      g
-        .map(function (e) {
-          var x = e.first;
-          return (
-            '<li><span class="by">#' +
-            esc(x.sequence) +
-            "</span><span>" +
-            esc(x.step) +
-            " · " +
-            esc(x.model) +
-            (x.prompt
-              ? " · " + esc(x.prompt.replace("mapper/prompts/", ""))
-              : "") +
-            (e.n > 1
-              ? " · " + e.n + " records, to #" + esc(e.last.sequence)
-              : "") +
-            '</span><span class="hash">' +
-            esc((e.last.record || "").slice(0, 19)) +
-            "</span></li>"
-          );
-        })
-        .join("") +
-      "</ul></div>"
-    );
-  }
-  function receipt(checks, inner, hash, date, watch) {
-    var n = checks.filter(function (c) {
-      return c[0];
-    }).length;
-    return (
-      '<details class="rcpt"><summary>Receipts<span>' +
-      n +
-      " of " +
-      checks.length +
-      " checks passed</span>" +
-      (hash
-        ? '<span class="hash">source ' + esc(hash.slice(0, 19)) + "</span>"
-        : "") +
-      '</summary><div class="in">' +
-      '<ul class="ck">' +
-      checks
-        .map(function (c) {
-          return ckRow(c[0], c[1], c[2]);
-        })
-        .join("") +
-      "</ul>" +
-      inner +
-      "" +
-      "</div></details>"
-    );
-  }
   function receiptsOpp(o, it) {
     if (DATA.manual) return "";
     var sc = it.summary_check || {},
@@ -5919,6 +6597,74 @@ window.startMap = function (DATA, workspace) {
       it.source_text_hash,
       dayOf(it).date,
     );
+  }
+  // Issues created from this opportunity, and buttons for connected ticket systems.
+  function ticketBlock(o) {
+    var made = o.tickets || [],
+      todo = (workspace.ticketTargets || []).filter(function (t) {
+        return !made.some(function (m) {
+          return m.system === t.id;
+        });
+      });
+    if (!made.length && !todo.length) return "";
+    return (
+      '<div class="ticket"><span>Issues</span>' +
+      made
+        .map(function (t) {
+          var base = String(t.system).split(":")[0],
+            name = TICKET_NAMES[base] || base;
+          return t.url
+            ? '<a href="' +
+                esc(t.url) +
+                '" target="_blank" rel="noopener">' +
+                esc(name + " " + t.key) +
+                " ↗</a>"
+            : '<span class="sent">' + esc(name) + " · sent</span>";
+        })
+        .join("") +
+      todo
+        .map(function (t) {
+          return (
+            '<button class="btn" data-ticket="' +
+            esc(o.id) +
+            '" data-system="' +
+            esc(t.id) +
+            '">Create in ' +
+            esc(t.name) +
+            "</button>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
+  async function makeTicket(b) {
+    b.disabled = true;
+    b.textContent = "Creating…";
+    var t = await workspace.createTicket(b.dataset.ticket, b.dataset.system);
+    if (!t) {
+      b.disabled = false;
+      b.textContent = "Try again";
+      return;
+    }
+    DAYS.forEach(function (d) {
+      (d.items || []).forEach(function (it) {
+        (it.opportunities || []).forEach(function (o) {
+          if (o.id === b.dataset.ticket)
+            o.tickets = (o.tickets || []).concat([t]);
+        });
+      });
+    });
+    var opened = Array.from(
+      document.querySelectorAll(".card>details[open]"),
+    ).map(function (d) {
+      return d.parentElement.id;
+    });
+    _cache.key = "";
+    render();
+    opened.forEach(function (id) {
+      if ($(id)) $(id).querySelector("details").open = true;
+    });
   }
   function card(o, it) {
     var my = team.votes.local[o.id] || 0;
@@ -6001,6 +6747,7 @@ window.startMap = function (DATA, workspace) {
         })
         .join("") +
       "</div>" +
+      ticketBlock(o) +
       '<div class="how">' +
       esc(o.how) +
       "</div>" +
@@ -6957,6 +7704,11 @@ window.startMap = function (DATA, workspace) {
         openDrawer(drawerDrift(b.dataset.drift));
       };
     });
+    each("[data-rise]", function (b) {
+      b.onclick = function () {
+        openDrawer(drawerPriority(b.dataset.rise));
+      };
+    });
     each("[data-cap]", function (b) {
       b.onclick = function (e) {
         e.preventDefault();
@@ -6984,6 +7736,11 @@ window.startMap = function (DATA, workspace) {
       each(".vote", function (v) {
         v.hidden = true;
       });
+    each("[data-ticket]", function (b) {
+      b.onclick = function () {
+        makeTicket(b);
+      };
+    });
     each('[data-act="up"],[data-act="down"]', function (b) {
       b.onclick = function () {
         vote(b.dataset.op, b.dataset.act === "up" ? 1 : -1);
@@ -7012,10 +7769,6 @@ window.startMap = function (DATA, workspace) {
       $("addValue").focus();
     }
   };
-  function note(t) {
-    var m = $("addMsg");
-    if (m) m.textContent = t;
-  }
   function drawWaiting() {
     var w = $("waiting");
     if (!w) return;
@@ -7093,6 +7846,21 @@ window.startMap = function (DATA, workspace) {
       if ($(id)) $(id).querySelector("details").open = true;
     });
   }
+  if ($("ask") && workspace.ask) {
+    $("ask").hidden = false;
+    $("ask").onsubmit = async function (e) {
+      e.preventDefault();
+      var q = $("askQ").value.trim();
+      if (q.length < 3) return;
+      $("askBtn").disabled = true;
+      $("askOut").innerHTML = '<p class="ask-meta">Reading the evidence…</p>';
+      var r = await workspace.ask(q);
+      $("askBtn").disabled = false;
+      $("askOut").innerHTML = r.error
+        ? '<p class="ask-meta">' + esc(r.error) + "</p>"
+        : drawAnswer(r);
+    };
+  }
   DAYS.forEach(function (d, i) {
     var o = document.createElement("option");
     o.value = i;
@@ -7146,6 +7914,10 @@ window.startMap = function (DATA, workspace) {
   const today = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 10);
+  const daysAgo = (n) =>
+    new Date(Date.parse(today + "T00:00:00Z") - n * 864e5)
+      .toISOString()
+      .slice(0, 10);
   const mark =
     '<svg aria-hidden="true" viewBox="0 0 36 36" width="32" height="32"><path fill="currentColor" d="M1 30V17h8v13zm12 0V10h8v20zm12 0V3h8v27z"/><path fill="var(--accent)" d="M1 5h8v8H1z"/></svg>';
   function brand() {
@@ -7325,7 +8097,8 @@ window.startMap = function (DATA, workspace) {
         application,
         problem,
         buyer,
-        date: today,
+        // Spread over three weeks so the demo shows rising and falling capabilities.
+        date: daysAgo([0, 9, 2, 1, 15, 3, 8, 5][i % 8]),
         url: "",
         source: [
           "Security bulletin",
@@ -7339,8 +8112,16 @@ window.startMap = function (DATA, workspace) {
   function compile(entries) {
     const days = new Map(),
       caps = new Map(),
-      priorities = new Map();
+      priorities = new Map(),
+      events = new Set();
     for (const row of entries) {
+      // Count each event once per capability, even if older scans stored duplicates.
+      const event = JSON.stringify([
+        row.clusterId || row.storyId || row.id,
+        row.capId || row.capability,
+      ]);
+      if (events.has(event)) continue;
+      events.add(event);
       const {
         id,
         product,
@@ -7355,17 +8136,21 @@ window.startMap = function (DATA, workspace) {
       } = row;
       if (!days.has(date)) days.set(date, { date, items: [], sources: [] });
       const day = days.get(date);
-      if (!day.sources.some((s) => s.name === source))
-        day.sources.push({
-          name: source,
-          kind: "business_news",
-          status: "ok",
-          publisher: "primary",
-          reason: demo
-            ? "Illustrative source"
-            : "Collected by the monitoring service",
-          address: url,
-        });
+      for (const [name, address] of [
+        [source, url],
+        ...(row.also || []).map((a) => [a.source, a.url]),
+      ])
+        if (!day.sources.some((s) => s.name === name))
+          day.sources.push({
+            name,
+            kind: "business_news",
+            status: "ok",
+            publisher: "primary",
+            reason: demo
+              ? "Illustrative source"
+              : "Collected by the monitoring service",
+            address,
+          });
       const ref = JSON.stringify([product, capability]);
       if (!caps.has(ref)) {
         const code = "C" + (caps.size + 1);
@@ -7412,13 +8197,17 @@ window.startMap = function (DATA, workspace) {
         evidence: row.quote ? [{ quote: row.quote, found: true }] : [],
         unconfirmed_reasons: [],
         verification: { details: [] },
+        tickets: row.tickets || [],
       };
       day.items.push({
         id,
         title: row.title || problem || source,
         url,
         published: date,
-        sources: [{ source, url }],
+        sources: [
+          { source, url },
+          ...(row.also || []).map((a) => ({ source: a.source, url: a.url })),
+        ],
         severity: {},
         opportunities: [op],
       });
@@ -7439,6 +8228,7 @@ window.startMap = function (DATA, workspace) {
     if (!days.size) days.set(today, { date: today, items: [], sources: [] });
     return {
       manual: true,
+      anchor: today,
       days: [...days.values()],
       catalog: {
         capabilities: [...caps.values()],
@@ -7457,6 +8247,11 @@ window.startMap = function (DATA, workspace) {
     };
   }
   const dialog = $("settings");
+  // Panels may set a key handler; it runs only while the dialog is open.
+  let keyHandler = null;
+  document.addEventListener("keydown", (e) => {
+    if (dialog.open && keyHandler) keyHandler(e);
+  });
   function modal(title, html) {
     dialog.innerHTML =
       '<div class="modal-head"><h2 id="dialogTitle">' +
@@ -7464,6 +8259,7 @@ window.startMap = function (DATA, workspace) {
       '</h2><button type="button" class="x" id="dismiss" aria-label="Close">×</button></div>' +
       html;
     $("dismiss").onclick = () => dialog.close();
+    keyHandler = null;
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
   }
@@ -7629,8 +8425,8 @@ window.startMap = function (DATA, workspace) {
     modal(
       "Workspace",
       `<div class="guide"><p>Signed in as ${esc(cloud.role)} · ${cloud.options.enabled ? "Daily scan at " + String(cloud.options.hour).padStart(2, "0") + ":00 UTC" : "Schedule off"}</p>
-      ${a ? `<div class="menu">${button("identity", "01 &nbsp; Branding")}${button("catalog", "02 &nbsp; Product catalog · " + cloud.catalog.length)}${button("sourcesMenu", "03 &nbsp; News &amp; sources · " + connected)}${button("agents", "04 &nbsp; Models &amp; schedule")}${button("scan", "Run a scan →", true)}</div>` : ""}
-      ${button("review", "Review matches · " + pending().length)}${button("log", "News inbox &amp; activity")}
+      ${a ? `<div class="menu">${button("identity", "01 &nbsp; Branding")}${button("catalog", "02 &nbsp; Product catalog · " + cloud.catalog.length)}${button("sourcesMenu", "03 &nbsp; Sources &amp; tickets · " + connected)}${button("agents", "04 &nbsp; Models &amp; schedule")}${button("digestSetup", "05 &nbsp; Weekly digest")}${button("suggestPanel", "06 &nbsp; Suggestions · " + (cloud.suggestions || []).length)}${button("evalPanel", "07 &nbsp; Evaluate prompts")}${button("scan", "Run a scan →", true)}</div>` : ""}
+      ${button("review", "Review matches · " + pending().length)}${button("log", "News inbox &amp; activity")}${button("digestView", "Weekly digest")}
       <p id="message" role="status"></p><div class="buttons">${button("help", "Guide")}${button("logout", "Sign out")}${button("done", "View map")}</div></div>`,
     );
     bind("identity", identity);
@@ -7638,6 +8434,10 @@ window.startMap = function (DATA, workspace) {
     bind("sourcesMenu", () => connectors(false));
     bind("agents", () => connectors(true));
     bind("review", review);
+    bind("digestView", () => digestPanel(false));
+    bind("digestSetup", () => digestPanel(true));
+    bind("suggestPanel", suggestionPanel);
+    bind("evalPanel", () => evalPanel());
     bind("help", guide);
     bind("log", historyPanel);
     bind("logout", async () => {
@@ -7711,13 +8511,36 @@ window.startMap = function (DATA, workspace) {
       });
     });
   }
+  // One row per setup, so a second GitHub repo or Jira project has its own entry.
+  const menuOf = (items) =>
+    `<div class="menu">${items
+      .flatMap((c) =>
+        c.connected
+          ? c.setups.map((s) =>
+              button(
+                "setup-" + s.key,
+                esc(c.name) +
+                  (c.setups.length > 1 && s.label ? " · " + esc(s.label) : "") +
+                  "<span>Connected</span>",
+              ),
+            )
+          : [button("service" + c.id, esc(c.name) + "<span>Set up →</span>")],
+      )
+      .join("")}</div>`;
+  const bindMenu = (items) =>
+    items.forEach((c) => {
+      bind("service" + c.id, () => connect(c, null));
+      c.setups.forEach((s) => bind("setup-" + s.key, () => connect(c, s.key)));
+    });
   function connectors(model) {
     const list = cloud.available.filter((c) => c.model === model),
       o = cloud.options;
     const choices = (selected) =>
       [
         ["rules", "Keyword matching"],
-        ...list.filter((c) => c.connected).map((c) => [c.id, c.name]),
+        ...list
+          .filter((c) => c.connected && c.generates)
+          .map((c) => [c.id, c.name]),
       ]
         .map(
           ([key, name]) =>
@@ -7725,26 +8548,33 @@ window.startMap = function (DATA, workspace) {
         )
         .join("");
     panel(
-      model ? "Models and schedule" : "News and sources",
+      model ? "Models and schedule" : "Sources and ticket systems",
       `
-      <p>${model ? "Keyword matching needs no model. When enabled, AI sends source excerpts and catalog details to the selected providers. Their usage fees may apply." : "Select a connector to test access. Start with an RSS or Atom feed for a key-free scan. Access is read-only."}</p>
-      <div class="menu">${list.map((c) => button("service" + c.id, esc(c.name) + "<span>" + (c.connected ? "Connected" : "Set up →") + "</span>")).join("")}</div>
+      <p>${model ? "Keyword matching needs no model. When enabled, AI sends source excerpts and catalog details to the selected providers. Their usage fees may apply." : "Select a connector to test access. Start with an RSS or Atom feed for a key-free scan. Sources are read-only. Ticket systems write only when someone creates an issue from a match."}</p>
+      ${
+        model
+          ? menuOf(list)
+          : `<h3>Sources</h3>${menuOf(list.filter((c) => !c.ticket))}
+      <h3>Ticket systems</h3><p>Scan issues as customer requests, and create issues from accepted matches on the map. GitHub issues and releases are set up here.</p>${menuOf(list.filter((c) => c.ticket))}`
+      }
       ${
         model
           ? `<form id="scanForm" class="stack-form"><label>Proposer<select name="provider">${choices(o.provider)}</select></label><label>Reviewer<select name="reviewer">${choices(o.reviewer)}</select></label>
+      <label>Semantic prefilter<select name="embedder">${[["off", "Off"], ...list.filter((c) => c.connected && c.embeds).map((c) => [c.id, c.name])].map(([key, name]) => `<option value="${key}" ${key === (o.embedder || "off") ? "selected" : ""}>${name}</option>`).join("")}</select><small>Ranks new stories by meaning so model calls go to the most relevant ones, and sends each story only its closest capabilities. Uses OpenAI, Ollama or Voyage embeddings. Anthropic offers no embeddings, so pair it with one of these.</small></label>
       <label>Daily scan hour in UTC<input type="number" name="hour" min="0" max="23" required value="${o.hour}"></label>
       <label class="schedule"><input type="checkbox" name="enabled" ${o.enabled ? "checked" : ""}> Enable daily scans</label>
       <button class="btn primary">Save monitoring settings</button></form>`
           : ""
       }`,
     );
-    list.forEach((c) => bind("service" + c.id, () => connect(c)));
+    bindMenu(list);
     if (model) {
       const f = $("scanForm"),
         p = f.elements.provider,
         r = f.elements.reviewer;
       function sync() {
         r.disabled = p.value === "rules";
+        f.elements.embedder.disabled = p.value === "rules";
         if (!r.disabled && r.value === "rules") r.value = p.value;
       }
       p.onchange = sync;
@@ -7756,6 +8586,7 @@ window.startMap = function (DATA, workspace) {
             api("options", {
               provider: p.value,
               reviewer: r.value,
+              embedder: f.elements.embedder.value,
               hour: +f.elements.hour.value,
               enabled: f.elements.enabled.checked,
             }),
@@ -7764,60 +8595,495 @@ window.startMap = function (DATA, workspace) {
       };
     }
   }
-  function connect(c) {
+  function connect(c, key) {
+    const setup = c.setups.find((s) => s.key === key);
+    const values = setup?.values || {};
+    const more = !c.model && c.setups.length < 5;
     panel(
-      c.name,
+      esc(c.name) +
+        (setup?.label
+          ? " · " + esc(setup.label)
+          : setup
+            ? ""
+            : c.connected
+              ? " · new setup"
+              : ""),
       `<p>${esc(c.help)}</p><form id="connectForm" class="stack-form" autocomplete="off">
       ${c.fields
         .filter((f) => f !== "OLLAMA_URL")
         .map((f) => {
           const key = f.replace("?", ""),
-            secret = /TOKEN|KEY|SECRET/.test(key);
-          return `<label>${esc(key.replaceAll("_", " "))}${f.endsWith("?") ? " (optional)" : ""}<input name="${key}" type="${secret ? "password" : "text"}" value="${esc(c.values[key])}" placeholder="${secret && c.connected ? "Leave blank to retain secret" : ""}" autocomplete="off"></label>`;
+            secret = /TOKEN|KEY|SECRET|WEBHOOK/.test(key);
+          if (key === "SCAN")
+            return `<label class="schedule"><input type="checkbox" name="SCAN" ${values.SCAN === "off" ? "" : "checked"}> Scan new issues as news</label>`;
+          return `<label>${esc(key.replaceAll("_", " "))}${f.endsWith("?") ? " (optional)" : ""}<input name="${key}" type="${secret ? "password" : "text"}" value="${esc(values[key])}" placeholder="${secret && setup ? "Leave blank to retain secret" : ""}" autocomplete="off"></label>`;
         })
         .join("")}
-      <p>${c.model ? "Testing sends a short model request. Provider fees may apply." : "Testing reads the selected source without adding items to your map."} Secrets are encrypted on the server.</p>
-      <button class="btn primary">Test and save</button></form>${c.connected ? button("remove", "Disconnect") : ""}`,
+      <p>${c.model ? "Testing sends a short model request. Provider fees may apply." : c.id === "webhook" ? "Testing posts a test payload to the URL." : "Testing reads the selected source without adding items to your map."} Secrets are encrypted on the server.</p>
+      <button class="btn primary">Test and save</button></form>${setup ? button("remove", "Disconnect") : ""}${setup && more ? button("addSetup", "Add another " + esc(c.name) + " setup") : ""}`,
     );
     bind("back", () => connectors(c.model));
     $("connectForm").onsubmit = (e) => {
       e.preventDefault();
       const values = Object.fromEntries(new FormData(e.target));
+      if (e.target.elements.SCAN)
+        values.SCAN = e.target.elements.SCAN.checked ? "on" : "off";
       act(
-        () => api("connect", { id: c.id, values }),
+        () =>
+          api(
+            "connect",
+            setup
+              ? { id: setup.key, values }
+              : { id: c.id, add: c.connected, values },
+          ),
         (r) => {
           connectors(c.model);
           $("message").textContent = r.message + " Saved.";
         },
       );
     };
+    bind("addSetup", () => connect(c, null));
     bind("remove", () => {
       if (confirm("Disconnect this service and remove its stored credentials?"))
         act(
-          () => api("connect", { id: c.id, remove: true }),
+          () => api("connect", { id: setup.key, remove: true }),
           () => connectors(c.model),
         );
     });
   }
+  // Review queue state survives re-renders: the focused card and the selection.
+  const triage = { focus: 0, selected: new Set(), busy: false };
+  // Wraps catalog phrases in <mark>. Splits the raw text so escaping stays intact.
+  function highlight(text, terms) {
+    const list = [
+      ...new Set(
+        terms.map((t) => String(t).trim()).filter((t) => t.length >= 2),
+      ),
+    ].sort((a, b) => b.length - a.length);
+    if (!list.length) return esc(text);
+    const re = new RegExp(
+      "(" +
+        list.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") +
+        ")",
+      "gi",
+    );
+    return String(text || "")
+      .split(re)
+      .map((part, i) => (i % 2 ? "<mark>" + esc(part) + "</mark>" : esc(part)))
+      .join("");
+  }
   function review() {
+    const queue = pending().sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    const editor = cloud.role !== "viewer";
+    const ids = new Set(queue.map((m) => m.id));
+    triage.selected.forEach((id) => ids.has(id) || triage.selected.delete(id));
+    triage.focus = Math.max(0, Math.min(triage.focus, queue.length - 1));
+    const termsFor = (m) => {
+      const cap = cloud.catalog.find((c) => c.id === m.capId);
+      return [
+        ...(m.hits || []),
+        ...(cap ? [cap.capability, ...cap.terms.split(",")] : []),
+      ];
+    };
+    const strength = (m) =>
+      m.score == null
+        ? ""
+        : `<span class="strength" title="${m.scoreSource === "model" ? "Reviewer strength, 1 to 5" : "Matched catalog terms"}">${m.scoreSource === "model" ? "Strength " + m.score + "/5" : m.score + (m.score === 1 ? " term" : " terms")}</span>`;
+    const card = (m, i) => {
+      const terms = termsFor(m);
+      return `<article class="candidate${i === triage.focus ? " focused" : ""}" data-i="${i}">
+      <p>${editor ? `<input type="checkbox" class="pick" id="pick${i}" aria-label="Select this match"${triage.selected.has(m.id) ? " checked" : ""}>` : ""}${esc(m.product)} / ${esc(m.capability)} ${strength(m)}</p>
+      <h3>${esc(m.application)}</h3><blockquote>${highlight(m.quote, terms)}</blockquote><p>${esc(m.reason)}</p>
+      ${m.hits?.length && m.scoreSource === "model" ? `<p class="hits">Matched phrases: ${m.hits.map((h) => `<mark>${esc(h)}</mark>`).join(" ")}</p>` : ""}
+      ${m.excerpt ? `<details class="also excerpt" id="excerpt${i}"><summary>Source excerpt</summary><p>${highlight(m.excerpt, terms)}</p></details>` : ""}
+      ${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" id="open${i}">Open source ↗</a>` : ""}${m.also?.length ? `<details class="also"><summary>Also reported by ${m.also.length} more ${m.also.length === 1 ? "source" : "sources"}</summary>${m.also.map((a) => `<p>${esc(a.source)} · ${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</p>`).join("")}</details>` : ""}${editor ? `<label class="note">Why? Optional. Later scans learn from it.<input id="note${i}" maxlength="300" placeholder="e.g. competitor news, not a customer need"></label><div class="buttons">${button("accept" + i, "Accept", true)}${button("dismiss" + i, "Dismiss")}</div>` : ""}</article>`;
+    };
+    const picked = triage.selected.size;
     panel(
       "Review matches",
-      pending().length
-        ? pending()
-            .map(
-              (
-                m,
-                i,
-              ) => `<article class="candidate"><p>${esc(m.product)} / ${esc(m.capability)}</p><h3>${esc(m.application)}</h3><blockquote>${esc(m.quote)}</blockquote><p>${esc(m.reason)}</p>
-      ${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">Open source ↗</a>` : ""}${cloud.role !== "viewer" ? `<div class="buttons">${button("accept" + i, "Accept", true)}${button("dismiss" + i, "Dismiss")}</div>` : ""}</article>`,
-            )
-            .join("")
+      queue.length
+        ? `<p class="keys">${queue.length} pending · keys: <kbd>j</kbd>/<kbd>k</kbd> move${editor ? " · <kbd>a</kbd> accept · <kbd>d</kbd> dismiss · <kbd>x</kbd> select · <kbd>n</kbd> note" : ""} · <kbd>e</kbd> excerpt · <kbd>o</kbd> open source</p>
+        ${
+          editor
+            ? `<div class="triage"><label><input type="checkbox" id="pickAll"${picked === queue.length ? " checked" : ""}> Select all</label>
+          <label class="note">Note for selected <input id="bulkNote" maxlength="300" placeholder="Optional"></label>
+          <div class="buttons">${button("bulkAccept", "Accept " + picked + " selected", true)}${button("bulkDismiss", "Dismiss " + picked + " selected")}</div></div>`
+            : ""
+        }` + queue.map(card).join("")
         : "<p>No pending matches. Run a scan or review the news inbox.</p>",
     );
-    pending().forEach((m, i) =>
-      ["accepted", "dismissed"].forEach((status, j) =>
-        bind((j ? "dismiss" : "accept") + i, () =>
-          act(() => api("review", { id: m.id, status }), review),
+    if (!queue.length) return;
+    const cards = [...dialog.querySelectorAll("article.candidate")];
+    const setFocus = (i, scroll = true) => {
+      triage.focus = Math.max(0, Math.min(i, queue.length - 1));
+      cards.forEach((c, j) =>
+        c.classList.toggle("focused", j === triage.focus),
+      );
+      if (scroll) cards[triage.focus].scrollIntoView({ block: "nearest" });
+    };
+    cards.forEach((c, i) =>
+      c.addEventListener("click", () => setFocus(i, false)),
+    );
+    if (triage.focus) setFocus(triage.focus);
+    async function decide(list, status, note) {
+      const msg = $("message");
+      msg.textContent = "Saving…";
+      triage.busy = true;
+      dialog.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      try {
+        const r = await api(
+          "review",
+          list.length === 1
+            ? { id: list[0], status, note }
+            : { ids: list, status, note },
+        );
+        // Update locally: the map reloads when the panel closes.
+        cloud.matches = cloud.matches
+          .map((m) => (list.includes(m.id) ? { ...m, review: status } : m))
+          .filter((m) => m.review !== "dismissed");
+        list.forEach((id) => triage.selected.delete(id));
+        review();
+        $("message").textContent =
+          (status === "accepted" ? "Accepted " : "Dismissed ") +
+          r.reviewed +
+          (r.reviewed === 1 ? " match." : " matches.");
+      } catch (e) {
+        msg.textContent = e.message;
+        dialog.querySelectorAll("button").forEach((b) => (b.disabled = false));
+      } finally {
+        triage.busy = false;
+      }
+    }
+    const one = (i, status) =>
+      decide([queue[i].id], status, $("note" + i)?.value.trim() || "");
+    if (editor) {
+      queue.forEach((m, i) => {
+        bind("accept" + i, () => one(i, "accepted"));
+        bind("dismiss" + i, () => one(i, "dismissed"));
+        $("pick" + i).onchange = (e) => {
+          e.target.checked
+            ? triage.selected.add(m.id)
+            : triage.selected.delete(m.id);
+          review();
+        };
+      });
+      $("pickAll").onchange = (e) => {
+        queue.forEach((m) =>
+          e.target.checked
+            ? triage.selected.add(m.id)
+            : triage.selected.delete(m.id),
+        );
+        review();
+      };
+      ["bulkAccept", "bulkDismiss"].forEach((id) => {
+        $(id).disabled = !picked;
+        bind(id, () =>
+          decide(
+            [...triage.selected],
+            id === "bulkAccept" ? "accepted" : "dismissed",
+            $("bulkNote").value.trim(),
+          ),
+        );
+      });
+    }
+    keyHandler = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
+        if (e.key === "Escape" && e.target.type !== "checkbox") {
+          e.preventDefault();
+          e.target.blur();
+        }
+        return;
+      }
+      const i = triage.focus;
+      const keys = {
+        j: () => setFocus(i + 1),
+        ArrowDown: () => setFocus(i + 1),
+        k: () => setFocus(i - 1),
+        ArrowUp: () => setFocus(i - 1),
+        e: () => {
+          const d = $("excerpt" + i);
+          if (d) d.open = !d.open;
+        },
+        o: () => $("open" + i)?.click(),
+        ...(editor
+          ? {
+              a: () => one(i, "accepted"),
+              d: () => one(i, "dismissed"),
+              x: () => $("pick" + i).click(),
+              n: () => $("note" + i).focus(),
+            }
+          : {}),
+      };
+      if (!keys[e.key] || triage.busy) return;
+      e.preventDefault();
+      keys[e.key]();
+    };
+  }
+  function digestView(d) {
+    if (!d)
+      return "<p>No digest yet. An admin can generate one under Workspace → Weekly digest.</p>";
+    const f = d.facts,
+      n = d.narrative,
+      evidence = new Map([...f.strongest, ...f.waiting].map((m) => [m.id, m]));
+    const link = (m) =>
+      m.url
+        ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.source || "Source")}</a>`
+        : esc(m.source || "");
+    const avail = {
+      covered: "exists",
+      roadmap: "on roadmap",
+      gap: "not built",
+    };
+    const change = (r) => {
+      const v = r.mentions - r.previous_period;
+      return (v > 0 ? "+" : "") + v + " vs prior week";
+    };
+    return `<article class="digest">
+      <h3>${esc(n?.headline || "Week ending " + f.period.end)}</h3>
+      <p class="digest-meta">${esc(f.period.start)} to ${esc(f.period.end)} · ${f.counts.accepted_events} accepted ${f.counts.accepted_events === 1 ? "event" : "events"} from ${f.counts.reports} ${f.counts.reports === 1 ? "report" : "reports"} · ${f.counts.stories_collected} ${f.counts.stories_collected === 1 ? "story" : "stories"} collected · ${f.counts.awaiting_review} awaiting review</p>
+      ${n?.summary ? `<p>${esc(n.summary)}</p>` : ""}
+      ${
+        n?.highlights?.length
+          ? `<h4>Highlights</h4><ul>${n.highlights
+              .map(
+                (h) =>
+                  `<li>${esc(h.text)} <span class="cites">${h.match_ids
+                    .map((id) => evidence.get(id))
+                    .filter(Boolean)
+                    .map(link)
+                    .join(", ")}</span></li>`,
+              )
+              .join("")}</ul>`
+          : ""
+      }
+      ${f.top.length ? `<h4>Top capabilities</h4><ul>${f.top.map((r) => `<li>${esc(r.product)} / ${esc(r.capability)}: ${r.mentions} · ${change(r)} · ${avail[r.availability] || esc(r.availability)}</li>`).join("")}</ul>` : ""}
+      ${f.strongest.length ? `<h4>Strongest evidence</h4><ul>${f.strongest.map((m) => `<li>${esc(m.application)} · ${esc(m.product)} / ${esc(m.capability)}${m.score ? " · strength " + m.score + "/5" : ""} · ${link(m)}</li>`).join("")}</ul>` : ""}
+      ${f.counts.accepted_events ? "" : "<p>No accepted matches this week.</p>"}
+      ${n ? `<p class="digest-meta">Summary written by ${esc(n.provider)}. Numbers are computed from the workspace. Follow the sources before acting.</p>` : ""}
+    </article>`;
+  }
+  function digestPanel(setup) {
+    const s = cloud.digestSettings;
+    const days = [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ];
+    panel(
+      "Weekly digest",
+      (setup && s
+        ? `<p>Summarizes the past seven days: top and rising capabilities, demand for things on the roadmap or not yet built, and the strongest evidence. With a model connected, it adds a written summary that cites its matches. Runs after the daily scan hour on the chosen day.</p>
+      <form id="digestForm" class="stack-form">
+      <label class="schedule"><input type="checkbox" name="enabled" ${s.enabled ? "checked" : ""}> Send a weekly digest</label>
+      <label>Day (UTC)<select name="day">${days.map((d, i) => `<option value="${i}" ${i === s.day ? "selected" : ""}>${d}</option>`).join("")}</select></label>
+      <label>Webhook URL (optional)<input name="webhook" type="password" autocomplete="off" placeholder="${s.webhookHost ? "Saved for " + esc(s.webhookHost) + ". Leave blank to keep." : "https://hooks.slack.com/services/…"}"><small>Slack incoming webhooks and Discord webhooks are formatted for those apps. Other HTTPS endpoints receive the text and the structured digest as JSON. The digest includes source excerpts.</small></label>
+      <button class="btn primary">Save digest settings</button></form>
+      <div class="buttons">${button("digestNow", "Generate now")}${s.webhookHost ? button("digestSend", "Generate and send") + button("digestUnhook", "Remove webhook") : ""}</div>`
+        : "") + digestView(cloud.digest),
+    );
+    if (!(setup && s)) return;
+    const f = $("digestForm");
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      act(
+        () =>
+          api("digest", {
+            enabled: f.elements.enabled.checked,
+            day: +f.elements.day.value,
+            webhook: f.elements.webhook.value.trim(),
+          }),
+        () => digestPanel(true),
+      );
+    };
+    const generate = (deliver) =>
+      act(
+        () => api("digest", { generate: true, deliver }),
+        (r) => {
+          digestPanel(true);
+          $("message").textContent = r.message;
+        },
+      );
+    bind("digestNow", () => generate(false));
+    bind("digestSend", () => generate(true));
+    bind("digestUnhook", () =>
+      act(
+        () =>
+          api("digest", {
+            removeWebhook: true,
+            enabled: s.enabled,
+            day: s.day,
+          }),
+        () => digestPanel(true),
+      ),
+    );
+  }
+  function suggestionPanel() {
+    const list = cloud.suggestions || [];
+    const groups = [
+      ["new_capability", "New capabilities"],
+      ["add_term", "Phrases to add"],
+      ["remove_term", "Phrases to remove"],
+      ["add_feed", "Feeds to add"],
+      ["add_query", "Searches to add"],
+      ["remove_signal", "Signals to remove"],
+    ];
+    const heading = (sg) =>
+      ({
+        new_capability: esc(sg.capability),
+        add_term: "Add “" + esc(sg.term) + "”",
+        remove_term: "Remove “" + esc(sg.term) + "”",
+        add_feed: "Follow " + esc(sg.term),
+        add_query: "Search “" + esc(sg.term) + "”",
+        remove_signal:
+          "Stop " +
+          (sg.kind === "feed" || sg.kind === "link"
+            ? "reading "
+            : "searching ") +
+          "“" +
+          esc(sg.term) +
+          "”",
+      })[sg.type];
+    const label = (sg) =>
+      sg.type === "new_capability"
+        ? esc(sg.product)
+        : sg.product
+          ? esc(sg.product) + " / " + esc(sg.capability)
+          : sg.type === "add_feed"
+            ? "New source"
+            : "Saved signal";
+    const evidence = (sg) =>
+      sg.evidence?.length
+        ? `<details class="also"><summary>${sg.evidence.length} supporting ${sg.evidence.length === 1 ? "story" : "stories"}</summary>${sg.evidence.map((e) => `<p>${esc(e.source || "")}${e.review ? " · " + esc(e.review) : ""} · ${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title)}</a>` : esc(e.title)}</p>`).join("")}</details>`
+        : "";
+    const card = (sg, i) =>
+      `<article class="candidate"><p>${label(sg)}</p>
+      <h3>${heading(sg)}</h3>
+      ${sg.type === "new_capability" ? `<p>Phrases: ${esc(sg.term)}</p>` : ""}${sg.type === "add_feed" ? `<p>Feed: ${esc(sg.url)}</p>` : ""}<p>${esc(sg.reason)}</p>${evidence(sg)}
+      ${sg.type === "new_capability" ? `<label class="note">Availability<select id="avail${i}"><option value="gap">Needs a new feature</option><option value="roadmap">On the roadmap</option><option value="covered">Exists today</option></select></label>` : ""}
+      <div class="buttons">${button("approve" + i, "Approve", true)}${button("reject" + i, "Reject")}</div></article>`;
+    panel(
+      "Suggestions",
+      `<p>Suggestions come from your reviews. Phrases that mostly lead to dismissed matches are flagged for removal. With a proposer model selected, accepted stories your phrases missed suggest new phrases, and recurring themes in unmatched stories suggest new capabilities. Sites with several accepted events suggest feeds, and saved signals that bring nothing useful are flagged. With Brave Search connected, well-evidenced capabilities suggest new searches. Nothing changes until you approve. Rejected suggestions are not shown again. They also run weekly after a scheduled scan.</p>
+      <div class="buttons">${button("suggestNow", "Find suggestions")}</div>
+      ${
+        list.length
+          ? groups
+              .map(([type, title]) => {
+                const items = list
+                  .map((sg, i) => [sg, i])
+                  .filter(([sg]) => sg.type === type);
+                return items.length
+                  ? `<h3>${title}</h3>` +
+                      items.map(([sg, i]) => card(sg, i)).join("")
+                  : "";
+              })
+              .join("")
+          : "<p>No pending suggestions.</p>"
+      }`,
+    );
+    bind("suggestNow", () =>
+      act(
+        () => api("suggestions", { generate: true }),
+        (r) => {
+          suggestionPanel();
+          $("message").textContent = r.message;
+        },
+      ),
+    );
+    list.forEach((sg, i) =>
+      ["approved", "rejected"].forEach((decision) =>
+        bind((decision === "approved" ? "approve" : "reject") + i, () =>
+          act(
+            () =>
+              api("suggestions", {
+                id: sg.id,
+                decision,
+                availability: $("avail" + i)?.value,
+              }),
+            suggestionPanel,
+          ),
+        ),
+      ),
+    );
+  }
+  function evalPanel(detail) {
+    const runs = cloud.evals || [];
+    const o = cloud.options;
+    const model = o.provider !== "rules";
+    const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
+    const line = (m) =>
+      `precision ${pct(m.precision)} · recall ${pct(m.recall)} · specificity ${pct(m.specificity)}`;
+    const summary = (r, i) =>
+      `<article class="candidate"><p>${esc(new Date(r.started).toLocaleString())} · ${esc(r.config.proposer)} → ${esc(r.config.reviewer)} · prompts ${esc(r.config.prompts)} · ${r.config.stories} stories${r.config.reps > 1 ? " × " + r.config.reps : ""}</p>
+      ${
+        r.status === "running"
+          ? `<h3>Running · ${r.progress[0]} of ${r.progress[1]}</h3>`
+          : r.status === "failed"
+            ? `<h3>Failed</h3><p>${esc(r.error)}</p>`
+            : `<h3>${line(r.metrics)}</h3><p>${r.metrics.pairs} labeled pairs${r.metrics.errors ? ` · <strong>${r.metrics.errors} not scored (errors)</strong>` : ""}${r.config.reps > 1 && r.reps.precision ? ` · precision range ${pct(r.reps.precision.min)}–${pct(r.reps.precision.max)}` : ""}</p>
+      <p>Keyword matching: ${line(r.baselines.keywords)}<br>Always match: precision ${pct(r.baselines.always_match.precision)} (share of accepted pairs)</p>
+      ${button("evalRows" + i, "Show disagreements")}`
+      }</article>`;
+    const rows = (r) => {
+      const wrong = r.rows.filter((x) => x.error || x.label !== x.predicted);
+      return `<h3>Disagreements · ${esc(new Date(r.started).toLocaleString())}</h3>${
+        wrong.length
+          ? wrong
+              .map(
+                (x) =>
+                  `<article class="candidate"><p>${esc(x.capability)}${r.config.reps > 1 ? " · run " + x.rep : ""}</p><h3>${x.error ? "Not scored" : x.label ? "Missed: team accepted" : "Extra: team dismissed"}</h3>
+              <p>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}</p><p>${esc(x.error || x.reason || "The models proposed nothing for this capability.")}</p></article>`,
+              )
+              .join("")
+          : "<p>The models agreed with every review decision.</p>"
+      }`;
+    };
+    panel(
+      "Evaluate prompts",
+      `<p>Checks the proposer and reviewer against your team's review decisions. Each reviewed story runs through the current prompts and models with its full catalog. A match the team accepted should be found; one they dismissed should not. Decisions about the story under test are never shown to the models as examples. Errors are reported separately and not scored.</p>
+      <p>Run it after changing a prompt or model and compare with earlier runs. For prompt edits not yet deployed, use <code>npm run eval</code> locally (see the agents README).</p>
+      ${
+        model
+          ? `<form id="evalForm" class="stack-form"><label>Stories<input type="number" name="size" min="4" max="50" value="20"></label><label>Runs per story<input type="number" name="reps" min="1" max="3" value="1"><small>More runs show how much results vary. Uses up to two model calls per story per run, with your provider's usage fees.</small></label><button class="btn primary">Start evaluation</button></form>`
+          : "<p>Select a proposer and reviewer model under Models and schedule first.</p>"
+      }
+      <div class="buttons">${button("evalRefresh", "Refresh")}</div>
+      ${detail ? rows(detail) : ""}
+      ${runs.map(summary).join("") || "<p>No evaluations yet.</p>"}`,
+    );
+    bind("evalRefresh", () =>
+      act(
+        async () => ({}),
+        () => evalPanel(),
+      ),
+    );
+    const f = $("evalForm");
+    if (f)
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        act(
+          () =>
+            api("eval", {
+              start: true,
+              size: +f.elements.size.value,
+              reps: +f.elements.reps.value,
+            }),
+          (r) => {
+            evalPanel();
+            $("message").textContent = r.message + " Refresh to see progress.";
+          },
+        );
+      };
+    runs.forEach((r, i) =>
+      bind("evalRows" + i, () =>
+        act(
+          () => api("eval", { id: r.id }),
+          (full) => evalPanel(full),
         ),
       ),
     );
@@ -7863,6 +9129,26 @@ window.startMap = function (DATA, workspace) {
       download,
       votes: state.votes,
       signals: state.signals,
+      ticketTargets: readonly || demo ? [] : cloud?.ticketTargets || [],
+      ask:
+        cloud && !demo && !snapshot
+          ? async (question) => {
+              try {
+                return await api("ask", { question });
+              } catch (e) {
+                return { error: e.message };
+              }
+            }
+          : null,
+      async createTicket(id, system) {
+        try {
+          const r = await api("ticket", { id, system });
+          return r.ticket;
+        } catch (e) {
+          alert(e.message);
+          return null;
+        }
+      },
       async vote(id, value) {
         try {
           if (!demo) await api("vote", { id, value });
