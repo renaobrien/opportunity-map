@@ -3,7 +3,13 @@ import { readFile } from "node:fs/promises";
 import { randomUUID, timingSafeEqual, createHmac } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
-import { initialize, monitor, publicError, hash } from "./lib/monitor.mjs";
+import {
+  initialize,
+  monitor,
+  publicError,
+  hash,
+  excerpt,
+} from "./lib/monitor.mjs";
 import {
   services,
   secret,
@@ -181,6 +187,26 @@ export async function createApp(db, env, deps = {}) {
             "WHERE status <> 'dismissed' ORDER BY created DESC LIMIT 500",
           )
         ).map((r) => ({ ...JSON.parse(r.payload), review: r.status }));
+        // Pending matches carry a source excerpt so reviewers can check the quote in context.
+        const catalogNow = await store.catalog();
+        const waiting = matches.filter((m) => m.review === "pending");
+        const texts = new Map(
+          (
+            await db.query(
+              "SELECT id, payload FROM stories WHERE id = ANY($1)",
+              [waiting.map((m) => m.storyId)],
+            )
+          ).rows.map((r) => [r.id, JSON.parse(r.payload).text]),
+        );
+        for (const m of waiting) {
+          const cap = catalogNow.find((c) => c.id === m.capId);
+          const text = texts.get(m.storyId);
+          if (text)
+            m.excerpt = excerpt(text, [
+              ...(m.hits || []),
+              ...(cap ? [cap.capability, ...cap.terms.split(",")] : []),
+            ]);
+        }
         const feedback = await store.all("feedback");
         const signals = feedback
           .filter((r) => r.id.startsWith("signal:"))
@@ -440,8 +466,9 @@ export async function createApp(db, env, deps = {}) {
         return send({ ok: true });
       }
       if (path === "/api/review") {
-        await store.review(id, b.status, b.note || "", role);
-        return send({ ok: true });
+        return send(
+          await store.review(b.ids ?? id, b.status, b.note || "", role),
+        );
       }
       if (path === "/api/signal") {
         if (b.remove) {

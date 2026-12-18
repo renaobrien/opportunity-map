@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "../server.mjs";
 import { feedRows, publicText, collect, safeURL } from "../lib/connectors.mjs";
-import { match, seal, unseal } from "../lib/monitor.mjs";
+import { match, seal, unseal, excerpt } from "../lib/monitor.mjs";
 import { propose, generate } from "../lib/agents.mjs";
 import { embed, rank, cosine } from "../lib/embed.mjs";
 import { assign, canonicalURL } from "../lib/cluster.mjs";
@@ -49,6 +49,15 @@ test("RSS, Atom and URL safety", async () => {
   await assert.rejects(publicText("https://127.0.0.1/"));
   await assert.rejects(publicText("http://example.org/"));
   assert.throws(() => feedRows("<!DOCTYPE x>"));
+});
+test("review excerpts center on the matched phrase", () => {
+  const text = "a ".repeat(600) + "Guest accounts linger. " + "b ".repeat(600);
+  const x = excerpt(text, ["guest accounts"], 200);
+  assert(x.startsWith("…") && x.endsWith("…"));
+  assert(x.includes("Guest accounts linger"));
+  assert(x.length <= 202);
+  assert.equal(excerpt("short text", ["none"]), "short text");
+  assert(excerpt(text, ["absent"], 50).startsWith("a a"));
 });
 test("matches use the supplied catalog and keep source evidence", () => {
   assert.equal(match(story, [cap]).length, 1);
@@ -943,6 +952,7 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
   assert(!JSON.stringify(result).includes(token));
   assert(!JSON.stringify(await store.all("config")).includes(token));
   const id = result.matches[0].id;
+  assert(result.matches[0].excerpt.length > 0);
   assert.equal(
     (await req("review", { id, status: "accepted" }, env.VIEWER_TOKEN)).status,
     403,
@@ -1252,8 +1262,40 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
   await db.query("DELETE FROM feedback WHERE id LIKE 'signal:%'");
   // Prompt evals over the review decisions made so far.
   const ws = await (await req("workspace")).json();
-  for (const m of ws.matches.filter((x) => x.review === "pending"))
-    await req("review", { id: m.id, status: "dismissed" });
+  const open = ws.matches
+    .filter((x) => x.review === "pending")
+    .map((x) => x.id);
+  assert(open.length >= 1);
+  assert.equal(
+    (
+      await req("review", {
+        ids: [...open, "missing"],
+        status: "dismissed",
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await (await req("workspace")).json()).matches.filter(
+      (x) => x.review === "pending",
+    ).length,
+    open.length,
+  );
+  assert.equal(
+    (await req("review", { ids: open, status: "dismissed" }, env.VIEWER_TOKEN))
+      .status,
+    403,
+  );
+  assert.deepEqual(
+    await (
+      await req("review", {
+        ids: open,
+        status: "dismissed",
+        note: "Bulk triage",
+      })
+    ).json(),
+    { reviewed: open.length },
+  );
   assert.match(
     (await (await req("eval", { start: true, size: 20, reps: 1 })).json())
       .error,

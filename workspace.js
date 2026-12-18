@@ -358,6 +358,11 @@
     };
   }
   const dialog = $("settings");
+  // Panels may set a key handler; it runs only while the dialog is open.
+  let keyHandler = null;
+  document.addEventListener("keydown", (e) => {
+    if (dialog.open && keyHandler) keyHandler(e);
+  });
   function modal(title, html) {
     dialog.innerHTML =
       '<div class="modal-head"><h2 id="dialogTitle">' +
@@ -365,6 +370,7 @@
       '</h2><button type="button" class="x" id="dismiss" aria-label="Close">×</button></div>' +
       html;
     $("dismiss").onclick = () => dialog.close();
+    keyHandler = null;
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
   }
@@ -709,41 +715,174 @@
         );
     });
   }
+  // Review queue state survives re-renders: the focused card and the selection.
+  const triage = { focus: 0, selected: new Set(), busy: false };
+  // Wraps catalog phrases in <mark>. Splits the raw text so escaping stays intact.
+  function highlight(text, terms) {
+    const list = [
+      ...new Set(
+        terms.map((t) => String(t).trim()).filter((t) => t.length >= 2),
+      ),
+    ].sort((a, b) => b.length - a.length);
+    if (!list.length) return esc(text);
+    const re = new RegExp(
+      "(" +
+        list.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") +
+        ")",
+      "gi",
+    );
+    return String(text || "")
+      .split(re)
+      .map((part, i) => (i % 2 ? "<mark>" + esc(part) + "</mark>" : esc(part)))
+      .join("");
+  }
   function review() {
     const queue = pending().sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    const editor = cloud.role !== "viewer";
+    const ids = new Set(queue.map((m) => m.id));
+    triage.selected.forEach((id) => ids.has(id) || triage.selected.delete(id));
+    triage.focus = Math.max(0, Math.min(triage.focus, queue.length - 1));
+    const termsFor = (m) => {
+      const cap = cloud.catalog.find((c) => c.id === m.capId);
+      return [
+        ...(m.hits || []),
+        ...(cap ? [cap.capability, ...cap.terms.split(",")] : []),
+      ];
+    };
     const strength = (m) =>
       m.score == null
         ? ""
         : `<span class="strength" title="${m.scoreSource === "model" ? "Reviewer strength, 1 to 5" : "Matched catalog terms"}">${m.scoreSource === "model" ? "Strength " + m.score + "/5" : m.score + (m.score === 1 ? " term" : " terms")}</span>`;
+    const card = (m, i) => {
+      const terms = termsFor(m);
+      return `<article class="candidate${i === triage.focus ? " focused" : ""}" data-i="${i}">
+      <p>${editor ? `<input type="checkbox" class="pick" id="pick${i}" aria-label="Select this match"${triage.selected.has(m.id) ? " checked" : ""}>` : ""}${esc(m.product)} / ${esc(m.capability)} ${strength(m)}</p>
+      <h3>${esc(m.application)}</h3><blockquote>${highlight(m.quote, terms)}</blockquote><p>${esc(m.reason)}</p>
+      ${m.hits?.length && m.scoreSource === "model" ? `<p class="hits">Matched phrases: ${m.hits.map((h) => `<mark>${esc(h)}</mark>`).join(" ")}</p>` : ""}
+      ${m.excerpt ? `<details class="also excerpt" id="excerpt${i}"><summary>Source excerpt</summary><p>${highlight(m.excerpt, terms)}</p></details>` : ""}
+      ${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" id="open${i}">Open source ↗</a>` : ""}${m.also?.length ? `<details class="also"><summary>Also reported by ${m.also.length} more ${m.also.length === 1 ? "source" : "sources"}</summary>${m.also.map((a) => `<p>${esc(a.source)} · ${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</p>`).join("")}</details>` : ""}${editor ? `<label class="note">Why? Optional. Later scans learn from it.<input id="note${i}" maxlength="300" placeholder="e.g. competitor news, not a customer need"></label><div class="buttons">${button("accept" + i, "Accept", true)}${button("dismiss" + i, "Dismiss")}</div>` : ""}</article>`;
+    };
+    const picked = triage.selected.size;
     panel(
       "Review matches",
       queue.length
-        ? queue
-            .map(
-              (
-                m,
-                i,
-              ) => `<article class="candidate"><p>${esc(m.product)} / ${esc(m.capability)} ${strength(m)}</p><h3>${esc(m.application)}</h3><blockquote>${esc(m.quote)}</blockquote><p>${esc(m.reason)}</p>
-      ${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">Open source ↗</a>` : ""}${m.also?.length ? `<details class="also"><summary>Also reported by ${m.also.length} more ${m.also.length === 1 ? "source" : "sources"}</summary>${m.also.map((a) => `<p>${esc(a.source)} · ${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</p>`).join("")}</details>` : ""}${cloud.role !== "viewer" ? `<label class="note">Why? Optional. Later scans learn from it.<input id="note${i}" maxlength="300" placeholder="e.g. competitor news, not a customer need"></label><div class="buttons">${button("accept" + i, "Accept", true)}${button("dismiss" + i, "Dismiss")}</div>` : ""}</article>`,
-            )
-            .join("")
+        ? `<p class="keys">${queue.length} pending · keys: <kbd>j</kbd>/<kbd>k</kbd> move${editor ? " · <kbd>a</kbd> accept · <kbd>d</kbd> dismiss · <kbd>x</kbd> select · <kbd>n</kbd> note" : ""} · <kbd>e</kbd> excerpt · <kbd>o</kbd> open source</p>
+        ${
+          editor
+            ? `<div class="triage"><label><input type="checkbox" id="pickAll"${picked === queue.length ? " checked" : ""}> Select all</label>
+          <label class="note">Note for selected <input id="bulkNote" maxlength="300" placeholder="Optional"></label>
+          <div class="buttons">${button("bulkAccept", "Accept " + picked + " selected", true)}${button("bulkDismiss", "Dismiss " + picked + " selected")}</div></div>`
+            : ""
+        }` + queue.map(card).join("")
         : "<p>No pending matches. Run a scan or review the news inbox.</p>",
     );
-    queue.forEach((m, i) =>
-      ["accepted", "dismissed"].forEach((status, j) =>
-        bind((j ? "dismiss" : "accept") + i, () =>
-          act(
-            () =>
-              api("review", {
-                id: m.id,
-                status,
-                note: $("note" + i)?.value.trim() || "",
-              }),
-            review,
-          ),
-        ),
-      ),
+    if (!queue.length) return;
+    const cards = [...dialog.querySelectorAll("article.candidate")];
+    const setFocus = (i, scroll = true) => {
+      triage.focus = Math.max(0, Math.min(i, queue.length - 1));
+      cards.forEach((c, j) =>
+        c.classList.toggle("focused", j === triage.focus),
+      );
+      if (scroll) cards[triage.focus].scrollIntoView({ block: "nearest" });
+    };
+    cards.forEach((c, i) =>
+      c.addEventListener("click", () => setFocus(i, false)),
     );
+    if (triage.focus) setFocus(triage.focus);
+    async function decide(list, status, note) {
+      const msg = $("message");
+      msg.textContent = "Saving…";
+      triage.busy = true;
+      dialog.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      try {
+        const r = await api(
+          "review",
+          list.length === 1
+            ? { id: list[0], status, note }
+            : { ids: list, status, note },
+        );
+        // Update locally: the map reloads when the panel closes.
+        cloud.matches = cloud.matches
+          .map((m) => (list.includes(m.id) ? { ...m, review: status } : m))
+          .filter((m) => m.review !== "dismissed");
+        list.forEach((id) => triage.selected.delete(id));
+        review();
+        $("message").textContent =
+          (status === "accepted" ? "Accepted " : "Dismissed ") +
+          r.reviewed +
+          (r.reviewed === 1 ? " match." : " matches.");
+      } catch (e) {
+        msg.textContent = e.message;
+        dialog.querySelectorAll("button").forEach((b) => (b.disabled = false));
+      } finally {
+        triage.busy = false;
+      }
+    }
+    const one = (i, status) =>
+      decide([queue[i].id], status, $("note" + i)?.value.trim() || "");
+    if (editor) {
+      queue.forEach((m, i) => {
+        bind("accept" + i, () => one(i, "accepted"));
+        bind("dismiss" + i, () => one(i, "dismissed"));
+        $("pick" + i).onchange = (e) => {
+          e.target.checked
+            ? triage.selected.add(m.id)
+            : triage.selected.delete(m.id);
+          review();
+        };
+      });
+      $("pickAll").onchange = (e) => {
+        queue.forEach((m) =>
+          e.target.checked
+            ? triage.selected.add(m.id)
+            : triage.selected.delete(m.id),
+        );
+        review();
+      };
+      ["bulkAccept", "bulkDismiss"].forEach((id) => {
+        $(id).disabled = !picked;
+        bind(id, () =>
+          decide(
+            [...triage.selected],
+            id === "bulkAccept" ? "accepted" : "dismissed",
+            $("bulkNote").value.trim(),
+          ),
+        );
+      });
+    }
+    keyHandler = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
+        if (e.key === "Escape" && e.target.type !== "checkbox") {
+          e.preventDefault();
+          e.target.blur();
+        }
+        return;
+      }
+      const i = triage.focus;
+      const keys = {
+        j: () => setFocus(i + 1),
+        ArrowDown: () => setFocus(i + 1),
+        k: () => setFocus(i - 1),
+        ArrowUp: () => setFocus(i - 1),
+        e: () => {
+          const d = $("excerpt" + i);
+          if (d) d.open = !d.open;
+        },
+        o: () => $("open" + i)?.click(),
+        ...(editor
+          ? {
+              a: () => one(i, "accepted"),
+              d: () => one(i, "dismissed"),
+              x: () => $("pick" + i).click(),
+              n: () => $("note" + i).focus(),
+            }
+          : {}),
+      };
+      if (!keys[e.key] || triage.busy) return;
+      e.preventDefault();
+      keys[e.key]();
+    };
   }
   function digestView(d) {
     if (!d)

@@ -748,3 +748,55 @@ dialog .guide p {
   color: inherit;
   font: inherit;
 }
+.candidate {
+  position: relative;
+}
+.candidate.focused::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: -14px;
+  width: 3px;
+  background: var(--accent);
+}
+.candidate .pick,
+.triage input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0 8px 0 0;
+  vertical-align: -3px;
+  accent-color: var(--accent);
+}
+.candidate mark {
+  padding: 0 2px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: inherit;
+}
+.candidate .hits {
+  font-size: 13px;
+}
+.keys {
+  font-size: 13px;
+}
+.keys kbd {
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font: 12px var(--mono, monospace);
+}
+.triage {
+  padding: 12px 0 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.triage .note {
+  display: block;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.triage .note input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
