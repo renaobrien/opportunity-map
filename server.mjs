@@ -225,6 +225,7 @@ export async function createApp(db, env) {
           role,
           digest: await store.latestDigest(),
           suggestions: role === "admin" ? await store.suggestions() : [],
+          evals: role === "admin" ? await store.evals() : [],
           digestSettings:
             role === "admin"
               ? {
@@ -387,6 +388,21 @@ export async function createApp(db, env) {
         return send({ message });
       }
       if (path === "/api/run") return send(await store.run());
+      if (path === "/api/eval") {
+        if (b.start) {
+          const { id } = await store.startEval({ size: b.size, reps: b.reps });
+          return send({ id, message: "Evaluation started." });
+        }
+        if (b.export) {
+          const size = b.size ?? 20;
+          assert(
+            Number.isInteger(size) && size >= 1 && size <= 50,
+            "Choose 1 to 50 stories.",
+          );
+          return send(await store.evalData(size));
+        }
+        return send(await store.evals(id));
+      }
       if (path === "/api/suggestions") {
         if (b.generate) return send(await store.suggest());
         await store.decide(id, b.decision, role, b.availability);

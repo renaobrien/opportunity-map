@@ -530,7 +530,7 @@
     modal(
       "Workspace",
       `<div class="guide"><p>Signed in as ${esc(cloud.role)} · ${cloud.options.enabled ? "Daily scan at " + String(cloud.options.hour).padStart(2, "0") + ":00 UTC" : "Schedule off"}</p>
-      ${a ? `<div class="menu">${button("identity", "01 &nbsp; Branding")}${button("catalog", "02 &nbsp; Product catalog · " + cloud.catalog.length)}${button("sourcesMenu", "03 &nbsp; News &amp; sources · " + connected)}${button("agents", "04 &nbsp; Models &amp; schedule")}${button("digestSetup", "05 &nbsp; Weekly digest")}${button("suggestPanel", "06 &nbsp; Catalog suggestions · " + (cloud.suggestions || []).length)}${button("scan", "Run a scan →", true)}</div>` : ""}
+      ${a ? `<div class="menu">${button("identity", "01 &nbsp; Branding")}${button("catalog", "02 &nbsp; Product catalog · " + cloud.catalog.length)}${button("sourcesMenu", "03 &nbsp; News &amp; sources · " + connected)}${button("agents", "04 &nbsp; Models &amp; schedule")}${button("digestSetup", "05 &nbsp; Weekly digest")}${button("suggestPanel", "06 &nbsp; Catalog suggestions · " + (cloud.suggestions || []).length)}${button("evalPanel", "07 &nbsp; Evaluate prompts")}${button("scan", "Run a scan →", true)}</div>` : ""}
       ${button("review", "Review matches · " + pending().length)}${button("log", "News inbox &amp; activity")}${button("digestView", "Weekly digest")}
       <p id="message" role="status"></p><div class="buttons">${button("help", "Guide")}${button("logout", "Sign out")}${button("done", "View map")}</div></div>`,
     );
@@ -542,6 +542,7 @@
     bind("digestView", () => digestPanel(false));
     bind("digestSetup", () => digestPanel(true));
     bind("suggestPanel", suggestionPanel);
+    bind("evalPanel", () => evalPanel());
     bind("help", guide);
     bind("log", historyPanel);
     bind("logout", async () => {
@@ -904,6 +905,83 @@
               }),
             suggestionPanel,
           ),
+        ),
+      ),
+    );
+  }
+  function evalPanel(detail) {
+    const runs = cloud.evals || [];
+    const o = cloud.options;
+    const model = o.provider !== "rules";
+    const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
+    const line = (m) =>
+      `precision ${pct(m.precision)} · recall ${pct(m.recall)} · specificity ${pct(m.specificity)}`;
+    const summary = (r, i) =>
+      `<article class="candidate"><p>${esc(new Date(r.started).toLocaleString())} · ${esc(r.config.proposer)} → ${esc(r.config.reviewer)} · prompts ${esc(r.config.prompts)} · ${r.config.stories} stories${r.config.reps > 1 ? " × " + r.config.reps : ""}</p>
+      ${
+        r.status === "running"
+          ? `<h3>Running · ${r.progress[0]} of ${r.progress[1]}</h3>`
+          : r.status === "failed"
+            ? `<h3>Failed</h3><p>${esc(r.error)}</p>`
+            : `<h3>${line(r.metrics)}</h3><p>${r.metrics.pairs} labeled pairs${r.metrics.errors ? ` · <strong>${r.metrics.errors} not scored (errors)</strong>` : ""}${r.config.reps > 1 && r.reps.precision ? ` · precision range ${pct(r.reps.precision.min)}–${pct(r.reps.precision.max)}` : ""}</p>
+      <p>Keyword matching: ${line(r.baselines.keywords)}<br>Always match: precision ${pct(r.baselines.always_match.precision)} (share of accepted pairs)</p>
+      ${button("evalRows" + i, "Show disagreements")}`
+      }</article>`;
+    const rows = (r) => {
+      const wrong = r.rows.filter((x) => x.error || x.label !== x.predicted);
+      return `<h3>Disagreements · ${esc(new Date(r.started).toLocaleString())}</h3>${
+        wrong.length
+          ? wrong
+              .map(
+                (x) =>
+                  `<article class="candidate"><p>${esc(x.capability)}${r.config.reps > 1 ? " · run " + x.rep : ""}</p><h3>${x.error ? "Not scored" : x.label ? "Missed: team accepted" : "Extra: team dismissed"}</h3>
+              <p>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}</p><p>${esc(x.error || x.reason || "The models proposed nothing for this capability.")}</p></article>`,
+              )
+              .join("")
+          : "<p>The models agreed with every review decision.</p>"
+      }`;
+    };
+    panel(
+      "Evaluate prompts",
+      `<p>Checks the proposer and reviewer against your team's review decisions. Each reviewed story runs through the current prompts and models with its full catalog. A match the team accepted should be found; one they dismissed should not. Decisions about the story under test are never shown to the models as examples. Errors are reported separately and not scored.</p>
+      <p>Run it after changing a prompt or model and compare with earlier runs. For prompt edits not yet deployed, use <code>npm run eval</code> locally (see the agents README).</p>
+      ${
+        model
+          ? `<form id="evalForm" class="stack-form"><label>Stories<input type="number" name="size" min="4" max="50" value="20"></label><label>Runs per story<input type="number" name="reps" min="1" max="3" value="1"><small>More runs show how much results vary. Uses up to two model calls per story per run, with your provider's usage fees.</small></label><button class="btn primary">Start evaluation</button></form>`
+          : "<p>Select a proposer and reviewer model under Models and schedule first.</p>"
+      }
+      <div class="buttons">${button("evalRefresh", "Refresh")}</div>
+      ${detail ? rows(detail) : ""}
+      ${runs.map(summary).join("") || "<p>No evaluations yet.</p>"}`,
+    );
+    bind("evalRefresh", () =>
+      act(
+        async () => ({}),
+        () => evalPanel(),
+      ),
+    );
+    const f = $("evalForm");
+    if (f)
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        act(
+          () =>
+            api("eval", {
+              start: true,
+              size: +f.elements.size.value,
+              reps: +f.elements.reps.value,
+            }),
+          (r) => {
+            evalPanel();
+            $("message").textContent = r.message + " Refresh to see progress.";
+          },
+        );
+      };
+    runs.forEach((r, i) =>
+      bind("evalRows" + i, () =>
+        act(
+          () => api("eval", { id: r.id }),
+          (full) => evalPanel(full),
         ),
       ),
     );

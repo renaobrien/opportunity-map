@@ -10,7 +10,8 @@
     "start": "node server.mjs",
     "test": "node --test tests/*.test.mjs",
     "build": "node scripts/build.mjs",
-    "agent": "node scripts/agent.mjs"
+    "agent": "node scripts/agent.mjs",
+    "eval": "node scripts/eval.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "5.12.1",

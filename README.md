@@ -64,6 +64,10 @@ Workspace → Weekly digest summarizes the past seven days: accepted events and 
 
 Everyone can read the latest digest in the workspace or through the `get_digest` MCP tool. Admins choose the weekday (UTC) and can generate one at any time. The digest runs after the daily scan hour on that day, whether or not daily scans are enabled. Optionally add a webhook URL to deliver it: Slack incoming webhooks and Discord webhooks are formatted for those apps, and any other HTTPS endpoint receives the text plus the structured digest as JSON. The URL is encrypted with the other settings and only its host is shown. Delivery sends source excerpts to that destination, and private network addresses are refused.
 
+## Evaluate prompts
+
+Workspace → Evaluate prompts scores the proposer and reviewer against your team's accept and dismiss decisions, with keyword and always-match baselines. Run it after changing a prompt or model. Each run uses up to two model calls per story per run. See [Evaluating prompts](agents/README.md#evaluating-prompts) for the method and the local `npm run eval` script for testing prompt edits before deploying.
+
 ## Connect agents over MCP
 
 The deployed service exposes a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp`. Agents authenticate with a role token as a bearer token. Viewers can list capabilities, rank them by recent mentions, search opportunities, read evidence and read the weekly digest. Editors can also review matches and submit signals. Admins can also start scans. Browser requests and session cookies are refused on this route.

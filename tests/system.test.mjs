@@ -11,6 +11,7 @@ import { embed, rank, cosine } from "../lib/embed.mjs";
 import { assign, canonicalURL } from "../lib/cluster.mjs";
 import { facts, narrate, render, payload } from "../lib/digest.mjs";
 import { removals, additions, newCapabilities } from "../lib/suggest.mjs";
+import { buildCases, sample, metrics, runEval } from "../lib/evals.mjs";
 const cap = {
   id: "cap-1",
   product: "Access",
@@ -485,6 +486,126 @@ test("catalog suggestions are checked against evidence", async () => {
   );
   assert.deepEqual(await ask(["s1", "s2"]), []);
 });
+test("prompt evals score against review decisions without leaking them", async () => {
+  const catalog = [
+    {
+      id: "a",
+      product: "P",
+      capability: "Access",
+      terms: "guest",
+      status: "gap",
+    },
+    {
+      id: "b",
+      product: "P",
+      capability: "Billing",
+      terms: "invoice",
+      status: "gap",
+    },
+  ];
+  const rm = (storyId, capId, review, text, extra = {}) => ({
+    id: storyId + capId,
+    storyId,
+    capId,
+    review,
+    quote: "Quote from " + storyId,
+    product: "P",
+    capability: capId,
+    application: "App",
+    story: { id: storyId, title: "Story " + storyId, text, url: "" },
+    ...extra,
+  });
+  const reviewed = [
+    rm("s1", "a", "accepted", "Guest accounts stay open."),
+    rm("s2", "a", "dismissed", "Guest wifi passwords rotate."),
+    rm("s3", "b", "accepted", "Invoices arrive late every month."),
+    rm("s4", "b", "dismissed", "Invoice templates get a new font."),
+    rm("s5", "a", "accepted", "Contractors keep access."),
+    rm("s5", "b", "dismissed", "Contractors keep access."),
+    rm("s6", "a", "accepted", "", {}),
+  ];
+  const cases = buildCases(reviewed, catalog);
+  assert.equal(cases.length, 5);
+  assert.deepEqual(cases.find((c) => c.id === "s5").labels, {
+    a: true,
+    b: false,
+  });
+  assert.deepEqual(
+    sample(cases, 4).map((c) => Object.values(c.labels).some(Boolean)),
+    [true, false, true, false],
+  );
+  assert.deepEqual(sample(cases, 3), sample(cases, 3));
+  const seen = [];
+  const e = { OPENAI_API_KEY: random(), OPENAI_MODEL: "test" };
+  // Proposes "a" for every story; fails outright on s3 to exercise error handling.
+  const call = async (url, headers, body) => {
+    const input = JSON.parse(body.input[0].content);
+    if (input.source.text.startsWith("Invoices"))
+      throw new Error("socket hang up");
+    const text = input.proposals
+      ? {
+          verdicts: input.proposals.map((p) => ({
+            index: p.index,
+            supported: true,
+            strength: 3,
+            reason: "ok",
+          })),
+        }
+      : (seen.push([input.source.text, input.examples.map((x) => x.quote)]),
+        {
+          opportunities: [
+            {
+              capability_id: "a",
+              application: "x",
+              problem: "y",
+              buyer: "",
+              quote: input.source.text.slice(0, 10),
+            },
+          ],
+        });
+    return {
+      output: [
+        { content: [{ type: "output_text", text: JSON.stringify(text) }] },
+      ],
+    };
+  };
+  const result = await runEval({
+    cases,
+    catalog,
+    reviewed: reviewed.map(({ story, ...m }) => m),
+    provider: "openai",
+    reviewer: "openai",
+    env: e,
+    reps: 2,
+    call,
+  });
+  for (const [text, quotes] of seen) {
+    const own = reviewed
+      .filter((r) => r.story.text === text)
+      .map((r) => r.quote);
+    assert(
+      !quotes.some((q) => own.includes(q)),
+      "examples leaked the case under test",
+    );
+  }
+  assert.equal(result.metrics.errors, 2);
+  assert.deepEqual(
+    [
+      result.metrics.tp,
+      result.metrics.fp,
+      result.metrics.tn,
+      result.metrics.fn,
+    ],
+    [4, 2, 4, 0],
+  );
+  assert.equal(result.metrics.precision, 0.667);
+  assert.equal(result.reps.count, 2);
+  assert.equal(result.baselines.always_match.precision, 0.5);
+  assert.deepEqual(
+    metrics([{ label: true, predicted: false, error: "x" }]).pairs,
+    0,
+  );
+});
 test("connector payloads normalize to text and source links", async () => {
   const token = random();
   assert.equal(
@@ -948,6 +1069,63 @@ test("PostgreSQL, access controls, daily scan, review and duplicate handling", a
     (await (await req("suggestions", { generate: true })).json()).added,
     0,
   );
+  // Prompt evals over the review decisions made so far.
+  const ws = await (await req("workspace")).json();
+  for (const m of ws.matches.filter((x) => x.review === "pending"))
+    await req("review", { id: m.id, status: "dismissed" });
+  assert.match(
+    (await (await req("eval", { start: true, size: 20, reps: 1 })).json())
+      .error,
+    /at least four/,
+  );
+  const earnings = (await store.all("stories")).find((r) =>
+    r.payload.includes("Quarterly earnings"),
+  );
+  await db.query(
+    "INSERT INTO matches(id,payload,status,cluster) VALUES($1,$2,'dismissed',$3)",
+    [
+      "e".repeat(24),
+      JSON.stringify({
+        id: "e".repeat(24),
+        storyId: JSON.parse(earnings.payload).id,
+        capId: newCatalog[0].id,
+        product: "Access",
+        capability: "Temporary access",
+        quote: "Revenue grew",
+      }),
+      earnings.cluster,
+    ],
+  );
+  assert.equal(
+    (await req("eval", { export: true }, env.EDITOR_TOKEN)).status,
+    403,
+  );
+  const exported = await (await req("eval", { export: true, size: 10 })).json();
+  assert.equal(exported.cases.length, 4);
+  await db.query("INSERT INTO jobs(id) VALUES('eval-running')");
+  assert.match(
+    (await (await req("eval", { start: true, size: 10, reps: 1 })).json())
+      .error,
+    /already running/,
+  );
+  await db.query("DELETE FROM jobs WHERE id='eval-running'");
+  const evalRun = await store.startEval({ size: 10, reps: 1 });
+  await evalRun.done;
+  const [summary] = (await (await req("workspace")).json()).evals;
+  assert.equal(summary.status, "done", JSON.stringify(summary));
+  assert.equal(summary.rows, undefined);
+  assert.deepEqual(
+    [
+      summary.metrics.tp,
+      summary.metrics.fp,
+      summary.metrics.tn,
+      summary.metrics.fn,
+    ],
+    [2, 2, 0, 0],
+  );
+  assert.match(summary.config.proposer, /^openai:/);
+  const full = await (await req("eval", { id: summary.id })).json();
+  assert.equal(full.rows.length, 4);
   await store.tick(new Date("2026-12-18T13:00:00Z"));
   await store.tick(new Date("2026-12-18T14:00:00Z"));
   assert.equal(
